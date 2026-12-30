@@ -1,4 +1,4 @@
-"""鱼缸 V3 三规格 · 345 一体式试配导套 V3.2。单位 mm。
+"""历史选件 V3.2 一体式导套。当前装配使用 B3 直管导套。单位 mm。
 运行 python guide_v32.py [V3目录 输出目录]，CadQuery 2.7.0。
 """
 from pathlib import Path
@@ -16,7 +16,7 @@ import lock_v3 as v
 
 role='tank'
 x,y,z,tip,back=v.key_data(role)
-rod,original=v.power_parts(role).values()
+rod,original=v.original_power_parts(role).values()
 seat=v.boss_depth
 front=v.tank_wall+.10
 ring_r=7.40
@@ -179,7 +179,7 @@ if __name__=='__main__':
     lids=[load_step(f'lid_{n}_M2_V3') for n in (50,60,70)]
     verify(g,b,tray,lids)
     cq.exporters.export(bed(a,-90),str(out/(stem+'.stl')),tolerance=.006,angularTolerance=.06)
-    assert (out/(stem+'.stl')).read_bytes()==(src/'stl'/(stem+'.stl')).read_bytes()
+    assert (out/(stem+'.stl')).read_bytes()==(src/'legacy'/'v32'/(stem+'.stl')).read_bytes()
     print('PASS one-piece guide byte match')
     for tag,part in [('wall',b.intersect(v.block(19,10,18.9,x,y+2,z-11))),('guide',g),
                      ('cap',v.rubber_345(role)),('rod',rod),('old',original)]:
