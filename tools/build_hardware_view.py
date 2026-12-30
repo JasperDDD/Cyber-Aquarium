@@ -22,7 +22,7 @@ GERBER = HW / "pcb/gerber/tank-R1.0-2L-Gerber.zip"
 PRINT = {
     "base": "base_82x93",
     "tray": "tray_75p3x80p5",
-    "guide": "tank_power_guide_V32",
+    "guide": "tank_power_guide_B3",
     "rod": "tank_power_plunger",
     "walltest": "01_M2_wall",
     "hooktest": "02_M2_lid_tab",
@@ -73,7 +73,7 @@ def hardware_models():
     for name, part in (("cutb", read("walltest")), ("cutl", read("hooktest")), ("cuts", screw), ("cutn", nut)):
         pieces[name] = part.intersect(cut)
 
-    # Cross section along the switch axis. Use the installed guide STEP, not the old sleeve.
+    # Use the mounted B3 STEP for the cutaway. The print STL sits large opening down.
     x, y, z, tip, _ = v.key_data("tank")
     half = v.block(11, 25, 20, x-5.5, y+7, z-10)
     switch = v.block(4.5, 2.56, 3.3, x, y+tip+.84+1.28, v.board_top).fuse(v.shaft("tank", 1, tip, tip+.84))
@@ -168,25 +168,41 @@ def assets():
         add(key, (HW / source).read_bytes())
     add("gerber", GERBER.read_bytes())
     add("license", (HW.parent / "LICENSE").read_bytes())
+    add("fixChart", (HW / "visuals/fixing-points.webp").read_bytes())
     add("guideText", """赛博鱼缸 · 外壳打印与装配
 按棱镜实际边长选择上盖，单位 mm，100% 打印。STL 为打印方向，STEP 为装配坐标。
 先用试片检查锁点。上盖使用 4 套 M2×6 沉头机螺丝和 M2 六角螺母。禁止使用自攻或加长螺钉。
-上铜柱 M3×11+6，下铜柱 M3×16，托盘与底壳各用 4 颗 M3×8 沉头螺丝。
-电源键一体导向座小孔面贴床、大口向上。装配时大口朝前壁，细端朝 SW1。先试装，外圈少量点胶。
-先断电并拔掉 USB。J2 电池 1 负 2 正，插板前务必实测。J5 接扬声器，J6 接温感。
-排线金手指朝 PCB，屏 1 接座 40。壳外装好主板屏托，向后错开 3 mm 放入，再向 USB-C 平移归位。
+屏托挡住后排槽口，先在空底壳装螺母。对边 4、厚 1.6，尖角朝下、孔朝侧壁，从顶面内侧窄槽放到 V 形底。
+翻转前用 M2×6 从外侧各带上 1–2 圈防掉。合盖前开口朝上退出临时螺丝，盖舌落入外侧宽槽，再从外侧对角轻锁。
+
+固定材料与顺序（参见随包的《固定位置图.webp》）
+断开 USB 和电池，把电池移出点胶区域。先试装，502 完全固化、热熔胶冷却定形后再装回。
+1. 电池用 26×10 mm 背胶魔术贴 2 组。以电芯预定中心为基准，前后各约 13 mm 贴一组，长边平行 USB-C 所在前壁。底壳内底面和电芯背面分别贴配对的勾面、毛面，避开 SW2 复位孔、螺丝孔和线束。先试合，再取出电池。
+2. 电源键用 B3 直管导套。无字大口朝下贴床、直管与凸字朝上，建议层高 0.10 mm。清理挡肩腔内的支撑和拉丝。
+345 硅胶帽从外侧卡入。顶杆平头朝帽、细端朝 SW1。导套无字大口朝前壁，凸字和直管朝主板。
+断电试装，确认 SW1 无预压、轻按触发、松手复位。取出板组，保持通风，仅在导套外缘与圆台的侧缝点 2–3 处微量凝胶型 502。避开贴合端面、顶杆、导孔和胶帽。固化后复测回弹。
+3. 上铜柱 M3×11+6，下铜柱 M3×16，托盘与底壳各用 4 颗 M3×8 沉头螺丝。托盘左右非显示边缘各放两条约 1.2×12×0.4 mm 绝缘定位软条。
+4. D395 先在壳外居中试装。排线经托盘前侧 49 mm 开口折回主板背面，金手指朝 PCB，屏 1 接座 40。锁紧 J4，确认排线无拉力、无死折。
+屏幕用热熔胶棒和配套热熔胶枪固定，建议用低温型。保持断电，沿屏幕左右两侧边缘与托盘交界处少量分点施胶。枪嘴不要碰屏幕，避开显示面、背光、排线出口、J4 和螺丝孔。冷却后确认屏幕平整、不滑动、胶点不顶盖。
+5. 贴合两组魔术贴，让 NTC 紧贴电芯。J5 接扬声器，J6 接温感，J2 电池 1 负 2 正，最后接入，插板前务必实测。托住屏托，将总成向后错开 3 mm 放入，再向 USB-C 平移归位。
 空壳先用等重替代物检查承重。四角使用 5×5×0.8 等厚防滑垫。最后放玻璃，开盖或搬运前先取下。
 """.encode("utf-8-sig"))
+    instructions = {
+        "LICENSE": files["license"],
+        "装配说明.txt": files["guideText"],
+        "板外配件与五金.csv": files["extra"],
+        "固定位置图.webp": files["fixChart"],
+    }
     for n in (50, 60, 70):
-        kit = {"LICENSE": files["license"], "装配说明.txt": files["guideText"], "板外配件与五金.csv": files["extra"]}
+        kit = instructions.copy()
         for key in ("base", "tray", f"lid{n}", "guide", "rod"):
-            name = PRINT[key].replace("_V32", "").replace("_V3", "")
+            name = PRINT[key].removesuffix("_V3")
             kit["STL/" + name + ".stl"] = files[key]
             if key + "Step" in files:
                 kit["STEP/" + name + ".step"] = files[key + "Step"]
         kits[str(n)] = zip_layout(kit)
-    kits["trial"] = zip_layout({"LICENSE": files["license"], "装配说明.txt": files["guideText"],
-                                **{PRINT[k]+".stl": files[k] for k in ("walltest", "hooktest", "captest")}})
+    trial = {PRINT[k] + ".stl": files[k] for k in ("walltest", "hooktest", "captest", "guide", "rod")}
+    kits["trial"] = zip_layout({**instructions, **trial})
     return dict(files=blobs, kits=kits, board=catalog())
 
 

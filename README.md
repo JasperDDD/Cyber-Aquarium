@@ -10,7 +10,7 @@
 
 [硬件与装配](docs/hardware-and-assembly.md) · [编译与刷机](docs/flashing-and-ota.md) · [自定义配乐](docs/custom-bgm-and-assets.md)
 
-**[打开硬件装配页](hardware/visuals/index.html)**，可查看 [分层拆装](hardware/visuals/index.html#70-open)、[电源键剖面](hardware/visuals/index.html#key) 和 [PCB 焊接对照](hardware/visuals/index.html#pcb)。下载这一个 HTML 文件即可离线旋转模型、切换主板正反面、查位号、记录焊接进度和下载打印包。
+**[打开硬件装配页](hardware/visuals/index.html)**，可查看 [分层拆装](hardware/visuals/index.html#70-open)、[顶装螺母](hardware/visuals/index.html#70-trial)、[B3 导套](hardware/visuals/index.html#b3)、[电源键剖面](hardware/visuals/index.html#key) 和 [PCB 焊接对照](hardware/visuals/index.html#pcb)。下载这一个 HTML 文件即可离线旋转模型、切换主板正反面、查位号、记录焊接进度和下载打印包。
 
 ![50、60、70 mm 棱镜对应的上盖、开窗和装配高度](hardware/visuals/prism-sizes.webp)
 
@@ -87,8 +87,8 @@ cyber-aquarium-opensource/
 │   │   ├── tank-pcb-bom-detailed.csv # 鱼缸主板详细器件规格、位号与贴装说明
 │   │   └── tank-offboard-and-screws.csv # 屏幕、45° 分光棱镜、523450 电池、扬声器、NTC 与 M2/M3 螺钉清单
 │   ├── enclosure-v3/
-│   │   ├── stl/                    # 底座、托盘、50/60/70 mm 上盖与一体式电源键导向座 STL
-│   │   ├── step/                   # 底座、上盖、托盘、锁点与一体导向座 STEP
+│   │   ├── stl/                    # 底座、托盘、50/60/70 mm 上盖与B3 电源键导套 STL
+│   │   ├── step/                   # 底座、上盖、托盘、锁点与B3 导套 STEP
 │   │   └── cad/                    # 参数化结构生成与 STL 干涉检查脚本 + USB-C 遮光贴 1:1 刀模 SVG
 │   └── visuals/                    # 单文件 3D 装配与 PCB 焊接页 (index.html) 及装配核对图
 ├── firmware/

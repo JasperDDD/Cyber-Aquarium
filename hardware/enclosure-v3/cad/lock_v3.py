@@ -1,6 +1,7 @@
 """R1.0 BAT2+ D395 50/60/70 mm 四点 M2 锁盖 PLA 结构试装 V3。单位 mm。USB 前壁 y=-51。仅使用 M3 × 16 下柱。"""
 import json
 from pathlib import Path
+from functools import cache
 import cadquery as cq
 
 ROOT = Path(__file__).resolve().parent
@@ -102,7 +103,8 @@ frame_posts = [port_xy(ref) for ref in ('H1','H2','H3','H4')]
 button_z = 1.70
 tip_offset = 2.05
 free_play = .15
-stroke_limit = .60
+stroke_limit = .60  # V3 原胚行程，也是硅胶帽模拟范围
+b3_travel = .80      # B3 空壳几何限位
 # Purchased black 345 cap: OD10, neck 7.2, slot 1.5, lip .8, overall 4,
 # underside opening 5.6, centre boss 3.6. Its centre ends at the lip's front.
 seat_front = .30
@@ -167,7 +169,7 @@ def power_port(shell,role):
     return positive.cut(core).clean()
 
 
-def power_parts(role):
+def original_power_parts(role):
     _,_,_,tip,back = key_data(role)
     end=tip-free_play
     slider=axial(role,[(0,rubber_tip),(2,rubber_tip),(2,flange_front),
@@ -186,6 +188,49 @@ def power_parts(role):
         and any(abs(e.radius()-r)<1e-6 and abs(e.Center().y-front-depth)<1e-6
                 for r,depth in ((boss_r,guide_end),(2.6,back)))])
     return {role+'_power_plunger':slider,role+'_power_guide':guide}
+
+
+def guide_b3(role,blank):
+    """从 V3 直管原胚切出 B3，返回大口贴床的打印件。凸字和三个圆点朝主板。"""
+    x,y,z,_,back=key_data(role)
+    front=3.90
+    guide=blank.cut(shaft(role,1.80,front-.1,back+.1))
+    guide=guide.cut(shaft(role,4.50,front-.1,flange_front+flange_t+b3_travel)).clean()
+    bed=guide.translate((-x,-y-front,-z)).rotate((0,0,0),(1,0,0),90)
+    base=guide_end-front
+    marks=[]
+    outlines=(
+        (-4.14, [  # B
+            [(-1.04, -1.75), (0.58, -1.75), (1.04, -1.3), (1.04, -0.38), (0.68, 0), (0.98, 0.34), (0.98, 1.27), (0.51, 1.75), (-1.04, 1.75)],
+            [(-0.44, -1.17), (0.24, -1.17), (0.44, -0.97), (0.44, -0.48), (0.24, -0.29), (-0.44, -0.29)],
+            [(-0.44, 0.29), (0.19, 0.29), (0.39, 0.48), (0.39, 0.99), (0.19, 1.17), (-0.44, 1.17)],
+        ]),
+        (4.14, [  # 3
+            [(-1.02, 1.75), (1.02, 1.75), (1.02, -1.75), (-1.02, -1.75), (-1.02, -1.15), (0.42, -1.15), (0.42, -0.3), (-0.85, -0.3), (-0.85, 0.3), (0.42, 0.3), (0.42, 1.15), (-1.02, 1.15)],
+        ]),
+    )
+    for dx,loops in outlines:
+        wp=cq.Workplane('XY',origin=(dx,0,base))
+        for loop in loops:
+            wp=wp.polyline(loop).close()
+        marks.append(wp.extrude(.40).val())
+    marks.extend(cyl(.50,.40,dx,-4.11,base) for dx in (-1.64,0,1.64))
+    return bed.fuse(*marks).clean()
+
+
+@cache
+def b3_parts(role):
+    # 导套印刷方向与整机轴向相差 90°，顶杆和壳内圆台沿用 V3。
+    rod,blank=original_power_parts(role).values()
+    bed=guide_b3(role,blank)
+    x,y,z,_,_=key_data(role)
+    mounted=bed.rotate((0,0,0),(1,0,0),-90).translate((x,y+3.90,z))
+    return rod,mounted,bed
+
+
+def power_parts(role):
+    rod,guide,_=b3_parts(role)
+    return {role+'_power_plunger':rod,role+'_power_guide':guide}
 
 
 def rubber_345(role,travel=0):
@@ -243,7 +288,7 @@ def check_power(role,shell,parts,other):
         assert shape.isValid() and len(shape.Solids())==1
         assert shell.intersect(shape).Volume()<1e-5
         assert all(shape.distance(o)>1e-6 for o in obstacles)
-    assert abs(guide.distance(plunger)-.25)<1e-5
+    assert abs(guide.distance(plunger)-.35)<1e-5
     assert abs(guide.distance(cap)-1.30)<1e-5
     # Install both printed parts from the open rear before the board.
     for delta in (0,.3,.6,1,3,9):
@@ -259,14 +304,22 @@ def check_power(role,shell,parts,other):
         assert item.intersect(shell).Volume()<1e-6 and item.intersect(guide).Volume()<1e-6
         assert all(item.distance(o)>0 for o in obstacles)
         assert abs(item.BoundingBox().ymax-(y+tip-free_play+tr))<1e-5
+        if tr>.55:continue  # SW1 接触模拟到 .55，空壳行程不代表开关允许压入量。
         stem=shaft(role,1,tip+max(0,tr-free_play),tip+.84)
         assert item.intersect(stem).Volume()<1e-6
         assert abs(item.distance(stem)-max(0,free_play-tr))<1e-5
     assert plunger.translate((0,-.05,0)).intersect(shell).Volume()>0
-    assert plunger.translate((0,stroke_limit,0)).distance(guide)<1e-5
-    assert plunger.translate((0,stroke_limit+.05,0)).intersect(guide).Volume()>0
+    # B3 空壳滑动包络和轻微装配偏心。只按刚体检查，不把限位当作开关行程。
+    for rad,lo,hi in [(2,1.8,3.7),(4,3.7,4.6),(1.45,4.6,12.3),(1,12.3,13.3)]:
+        sweep=shaft(role,rad,lo,hi+b3_travel)
+        assert all(sweep.intersect(obj).Volume()<1e-5 for obj in (shell,guide))
+    for dx,dz in ((.15,0),(-.15,0),(0,.15),(0,-.15)):
+        assert guide.translate((dx,0,dz)).intersect(plunger.translate((0,.55,0))).Volume()<1e-5
+    assert plunger.translate((0,b3_travel-.02,0)).distance(guide)>.019
+    assert plunger.translate((0,b3_travel,0)).distance(guide)<1e-5
+    assert plunger.translate((0,b3_travel+.05,0)).intersect(guide).Volume()>0
     print(role,'SW1 X/Z',x,z,'tip',round(tip,2),'plunger',round(plunger.BoundingBox().ylen,2),
-          'guard above button',round(guard_height+rubber_face,2),'travel',stroke_limit)
+          'guard above button',round(guard_height+rubber_face,2),'B3 empty-shell travel',b3_travel)
 
 
 # USB-C dimensions in mm. All positions originate at the actual PCB J1.
@@ -784,11 +837,16 @@ def verify(board_base,frame,covers):
 
 
 
-# 底壳壁顶承重，四个插舌由横向 M2 锁住。螺母从靠中心的侧面装入底壳。
+# 底壳壁顶承重，四个插舌由横向 M2 锁住。装屏托前从底壳上方装入螺母。
 # 沿用原四点底座。盖舌厚度增加 0.15 mm，容纳 0.20 mm 名义插入余量。
 tab_thickness = 2.55
 wall_recess = 2.75
 axis_z=seam-6.4
+nut_af,nut_thickness=4.,1.60
+slot_start,slot_end=3.95,5.85
+slot_width=4.28
+slot_depth=slot_end-slot_start
+seat_top=seam-.40
 walls=[(-51,1),(-51+tank_depth,-1)]
 # 前后孔距不同，避免上盖反装后棱镜偏离显示中心。
 anchors=[(sign*arm,y,side) for (y,side),arm in zip(walls,(10.,23.)) for sign in (-1,1)]
@@ -798,23 +856,41 @@ def along(a,r,lo,hi):
 def wedge(a,r1,r2,lo,hi):
  x,y,d=a
  return cq.Solid.makeCone(r1,r2,hi-lo,cq.Vector(x,y+lo*d,axis_z),cq.Vector(0,d,0))
-def nut_prism(a,af,beg,end,slot=False):
+def across_lock(a,verts,beg,end):
  x,y,d=a
- r=af/math.sqrt(3)
- flip=1 if x>0 else -1
- # 顶底平面对边，侧向入口在靠近屏幕中心一侧，远端为六角定位。
- verts=[(r,0),(r/2,af/2),(-r/2,af/2),(-r,0),(-r/2,-af/2),(r/2,-af/2)]
- if slot:verts=[(r,0),(r/2,af/2),(-8,af/2),(-8,-af/2),(r/2,-af/2)]
  wp=cq.Workplane('XZ',origin=(x,y+d*beg,axis_z))
- return wp.polyline([(flip*u,v) for u,v in verts]).close().extrude(-d*(end-beg)).val()
+ return wp.polyline(verts).close().extrude(-d*(end-beg)).val()
+
+def nut_prism(a,lift=0):
+ # 尖角朝下、两平边竖直。lift > 0 时包含从上方落到底的完整扫掠体。
+ w=nut_af/2
+ r=nut_af/math.sqrt(3)
+ verts=[(0,-r),(w,-r/2),(w,lift+r/2),(0,lift+r),(-w,lift+r/2),(-w,-r/2)]
+ return across_lock(a,verts,slot_start,slot_start+nut_thickness)
+
+def top_slot(a):
+ # 两斜面按螺母实际对边定位孔高，槽宽余量不改变落座高度。尖角下方留清根槽。
+ x,y,d=a
+ w=slot_width/2
+ z=lambda u: (u-nut_af)/math.sqrt(3)
+ root=.50
+ verts=[(-w,7),(-w,z(w)),(-root,z(root)),(-root,z(0)-.25),
+        (root,z(0)-.25),(root,z(root)),(w,z(w)),(w,7)]
+ channel=across_lock(a,verts,slot_start,slot_end)
+ # 顶口 5.28 × 2.40，0.60 高的斜面引导螺母，保留外侧盖舌槽及内挡墙。
+ mouth=(cq.Workplane('XY',origin=(x,y+d*(slot_start+slot_depth/2),seat_top-.60))
+        .rect(slot_width,slot_depth).workplane(offset=1.20)
+        .rect(slot_width+2,slot_depth+1).loft(ruled=True).val())
+ return channel.fuse(mouth).clean()
+
 def fix_base(b):
- # 加厚底壳的侧装螺母座，留给盖舌的矩形槽从上方敞开。
+ # 内侧窄槽放螺母，外侧宽槽放盖舌。左右封闭，保留原螺丝轴线。
  for a in anchors:
   x,y,d=a
-  seat=block(14,5.75,12.6,x,y+d*4.075,seam-13.)
+  seat=block(14,5.75,seat_top-(seam-13.),x,y+d*4.075,seam-13.)
   notch=block(10.70,3.75,11.80,x,y+d*.875,seam-10.80)
   b=b.fuse(seat).cut(notch)
-  b=b.cut(nut_prism(a,4.24,3.95,5.85,True)).cut(along(a,1.20,2.3,7.25))
+  b=b.cut(top_slot(a)).cut(along(a,1.20,2.3,7.25))
  return b.clean()
 def tab(a):
  x,y,d=a
@@ -828,15 +904,28 @@ def hardware(a,head=4.0):
  # 90° 沉头。螺杆总长含头。螺母内孔只模拟名义外螺纹包络。
  seat=2.30-head/2
  screw=wedge(a,head/2,1,seat,seat+head/2-1).fuse(along(a,1,seat+head/2-1,seat+6))
- nut=nut_prism(a,4.,3.95,5.55).cut(along(a,1.,3.8,5.8))
+ nut=nut_prism(a).cut(along(a,1.,slot_start-.1,slot_end+.1))
  return screw,nut
+
+def check_top_slot(b,a):
+ x,y,d=a
+ # 螺母底角从高于底壳壁顶的位置落下，两端极限和居中都应无干涉。
+ sweep=nut_prism(a,lift=12)
+ seated=nut_prism(a)
+ for dy in (0,(slot_depth-nut_thickness)/2,slot_depth-nut_thickness):
+  assert sweep.translate((0,d*dy,0)).intersect(b).Volume()<1e-6
+ assert seated.distance(b)<1e-6
+ assert seated.translate((0,0,-.1)).intersect(b).Volume()>.1
+ # 抬离 V 底后仍由两平行侧壁防转。尝试旋转到对角横置时必须被挡住。
+ for dz in (.4,2.0):
+  turned=seated.rotate((x,y,axis_z),(x,y+1,axis_z),30).translate((0,0,dz))
+  assert turned.intersect(b).Volume()>.01
+ assert nut_af<slot_width<2*nut_af/math.sqrt(3)
+
 def check_locks(b,t,covers):
  for a in anchors:
   x,y,d=a
-  poly=nut_prism(a,4.,3.95,5.55)
-  sx=1 if x>0 else -1
-  sweep=join(poly,poly.translate((-sx*10,0,0)),block(10,1.6,4,x-5*sx,y+d*4.75,axis_z-2))
-  assert sweep.intersect(b).Volume()<1e-6
+  check_top_slot(b,a)
   for h in (3.8,4.0):
    screw,nut=hardware(a,h)
    assert screw.intersect(b).Volume()<1e-5
@@ -888,7 +977,7 @@ def check_locks(b,t,covers):
  for dx in (0,3):
   assert pcb_envelope('tank').translate((0,dx,0)).distance(s)>1.49
  print('PASS speaker to PCB',s.distance(pcb_envelope('tank')),'speaker to cell',s.distance(block(34,50,5.2,z=tank_pack_z)))
- print('PASS M2 side-loading nuts and insertion, mechanical lift stop, FPC, skirt')
+ print('PASS M2 vertical insertion, V seat, rotation stops, mechanical lift stop, FPC, skirt')
 
 def sample_pair(b,l):
     # 取右后锁点原始几何；盒底和盖舌均保留到接缝承托面，试配时勿靠螺丝硬拉。
@@ -925,12 +1014,12 @@ def more_checks(b,l,pair,size):
             x,y,d=a
             screw,nut=hardware(a,h)
             # 校核螺母沿轴向在 1.9 mm 槽内的两个极限，螺纹几何按 Ø2 外廓简化。
-            for pos in (0,.15,.30):
+            for pos in (0,(slot_depth-nut_thickness)/2,slot_depth-nut_thickness):
                 moved=nut.translate((0,pos*d,0))
                 assert moved.intersect(b).Volume()<eps and moved.intersect(screw).Volume()<eps
                 assert moved.distance(cable)>.80
             depth=2.30-h/2+6
-            assert depth>=5.85 and depth+(wall_recess-tab_thickness)<6.95
+            assert depth>=slot_end and depth+(wall_recess-tab_thickness)<6.95
             # 正常及收掉盖舌名义轴向间隙的螺杆极限位置均避免撞板、排线和屏幕。
             for shift in (0.,wall_recess-tab_thickness):
                 q=screw.translate((0,shift*d,0))
@@ -948,9 +1037,9 @@ def more_checks(b,l,pair,size):
                 assert cl.intersect(screw).Volume()<eps and cb.intersect(nut).Volume()<eps
                 assert cl.translate((0,0,.65)).intersect(stop).Volume()>.01
         print('PASS 4 lock shafts and coupon: head',h,'tip depth',round(depth,2),
-              'min projection beyond nut',round(depth-5.85,2),'rigid lift conflicts mm3',clashes)
+              'min projection beyond nut',round(depth-slot_end,2),'rigid lift conflicts mm3',clashes)
     # 检查四点装好后，轻微前后、左右偏移时，两端都仍有机械止挡。
-    print('PASS substrate clearance, side-load path, screw length and aperture — nominal geometry only')
+    print('PASS substrate clearance, top-load path, screw length and aperture — nominal geometry only')
 
 def save(part,sub,name,angle=.14,linear=.02,pose='normal'):
     assert part.isValid() and len(part.Solids())==1
@@ -965,15 +1054,33 @@ def save(part,sub,name,angle=.14,linear=.02,pose='normal'):
     assert len(test.Solids())==1 and test.isValid() and abs(test.Volume()-part.Volume())<.01
     print('PASS STEP',name,[round(n,3) for n in (bb.xlen,bb.ylen,bb.zlen)],'mm',round(part.Volume()/1000,3),'cm3')
 
+def save_b3():
+    # 保留打印坐标和凸字朝向。发布的 STEP、STL 与独立试配件一一对应。
+    _,mounted,bed=b3_parts('tank')
+    assert bed.isValid() and len(bed.Solids())==1
+    assert abs(bed.BoundingBox().zmin)<1e-6 and abs(bed.BoundingBox().zlen-7.7)<1e-6
+    stl=Path('stl/tank_power_guide_B3.stl')
+    step=Path('step/tank_power_guide_B3.step')
+    cq.exporters.export(bed,str(OUT/stl),tolerance=.008,angularTolerance=.09)
+    cq.exporters.export(mounted,str(OUT/step))
+    assert (OUT/stl).read_bytes()==(ROOT.parent/stl).read_bytes()
+    for path in (OUT/step,ROOT.parent/step):
+        restored=cq.importers.importStep(str(path)).val()
+        assert restored.isValid() and len(restored.Solids())==1
+        assert restored.cut(mounted).Volume()<1e-5 and mounted.cut(restored).Volume()<1e-5
+    print('PASS B3 STL byte match and mounted STEP roundtrip')
+
 def build():
     for f in ('stl','step'):
         (OUT/f).mkdir(parents=True,exist_ok=True)
     b=base();t=holder()
     covers={n:lid(n) for n in (50,60,70)}
     pair=sample_pair(b,covers[70])
+    check_top_slot(pair[0],anchors[-1])
     print('BAT2+ / D395 / V3 50, 60, 70 mm cubes, four metal screws, nominal assembly (mm)')
     verify(b,t,covers)
     check_power('tank',b,power_parts('tank'),[t,*covers.values()])
+    save_b3()
     verify_fpc(b,t)
     battery_fit('tank',b)
     check_locks(b,t,covers)
