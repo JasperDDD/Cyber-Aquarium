@@ -1,0 +1,74 @@
+{
+  "name": "tank R1.0 BAT2+",
+  "application": "JLCEDA Pro 4.1.117 / pro-pcb 4.1.96",
+  "method": "本地 Node 环境加载官方 pcb.js、worker.js、drcWorker.js、ratlineworker.js 和 ui.js 比较模块，以转换工程文档为输入。激活双面和多层对象，执行重铺铜、热焊盘、孤岛、间距、物理规则和飞线检查。PCB 网表由立创导出，原理图网表按转换文件中引脚位置、连线端点、标签和属性独立还原，逐项对照 KiCad XML 和 PCB 网络。",
+  "limits": "未运行截图所用 4.1.128 客户端整套导入流程。未上传板厂在线 DFM。旧版鱼缸装载状态与截图的错误总数不同。",
+  "converted_project_sha256": "c773f3e90a9a3c43dfa75afc7d78ecda39bcb5fc0974b32e255b46b73e25cff1",
+  "gerber_sha256": "212c4c55612de507394155d28b2e672c0f4476f71912214c3e067fb1daff2ee5",
+  "worker_sha256": {
+    "pcb": "783dae360eb6f656ef26497386d73204a0cf7bdfef12e89e7fb51cc4e57f602c",
+    "worker": "9f95b45cc1bbd85ea6acc7e3be5119ae2d5829e5d8662d58dcd8be2b4eb53db2",
+    "drcWorker": "a973f098d8cc55aef397a2791b6eccac1c85f7f5a4ecb62437ff64c292f421be",
+    "ratlineworker": "e136165ef491fce5ea043693692e2913f3954d22781df1bb698d4fd269b9c5de"
+  },
+  "counts": {
+    "parts": 76,
+    "pads": 310,
+    "ts": 894,
+    "vias": 150,
+    "edges": 12
+  },
+  "net_count": 64,
+  "source_rule_objects_unchanged": true,
+  "copper_rule_mil": 10,
+  "zone_inset_mm": 0.51,
+  "filled_objects_by_layer": [
+    175,
+    99
+  ],
+  "imported": {
+    "drc_worker": 0,
+    "connection_errors": 0,
+    "ratlines": 0
+  },
+  "second_repour": {
+    "drc_worker": 0,
+    "connection_errors": 0,
+    "ratlines": 0
+  },
+  "repour_geometry_identical": true,
+  "netlist_differences": 0,
+  "battery_J2": {
+    "1": "GND",
+    "2": "VBAT"
+  },
+  "negative_control": {
+    "change": "临时仅颠倒 PCB J2 网络，原理图不变",
+    "drc_worker": 22,
+    "connection_errors": 4,
+    "ratlines": 2,
+    "netlist_changed_ref": "J2",
+    "pin_numbers": [
+      "1",
+      "2"
+    ]
+  },
+  "original_opt_with_nets": {
+    "mode": "旧工程补入导入时生成的网络对象，保留原铺铜",
+    "drc_worker": 941,
+    "connection_errors": 0,
+    "ratlines": 0,
+    "spacing_breakdown": {
+      "Prohibited Region": 2,
+      "TH Pad": 25,
+      "Track": 541,
+      "SMD Pad": 195,
+      "Via": 162,
+      "Hole": 16
+    },
+    "screenshot_spacing": 310
+  },
+  "kicad_drc": "0",
+  "kicad_erc": "0",
+  "min_separate_via_bore_to_pad_mm": 0.14
+}

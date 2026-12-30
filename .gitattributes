@@ -1,0 +1,8 @@
+# Preserve manufacturing data and firmware binary bytes across platforms.
+*.bin binary
+*.stl binary
+*.step -text
+*.epro2 binary
+*.zip binary
+*.webp binary
+*.csv -text whitespace=cr-at-eol

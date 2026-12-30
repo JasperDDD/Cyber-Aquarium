@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'">
+<title>赛博鱼缸 · 显示与配乐</title>
+<style>
+:root{color-scheme:dark;--aqua:#81efd0;--muted:#a1b7bf;--line:#28414a}
+body{background:#081619;color:#eff9f8;font:16px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums;margin:0}
+main{max-width:880px;padding:clamp(16px,5vw,52px);margin:auto}
+header,footer{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font-size:clamp(22px,4vw,30px);font-weight:600;margin:0}
+h2{font-size:16px;font-weight:500;color:var(--aqua);margin:0 0 14px}
+small,footer,dt,p{color:var(--muted);font-size:14px}
+p{margin:8px 0 22px}
+section{background:#10242b;border:1px solid var(--line);border-radius:16px;padding:20px}
+.grid,dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+dl{margin:0}dd{font-size:21px;margin:0;overflow-wrap:anywhere}
+output{color:var(--aqua);font-size:14px}output.warn{color:#ffbe82}
+input{width:100%;margin:15px 0 0;accent-color:var(--aqua)}
+footer{margin-top:14px}#history{margin-top:14px}
+@media(max-width:630px){.grid{grid-template-columns:1fr}}
+</style>
+<main>
+<header><h1>鱼缸显示与配乐</h1><output id="state" aria-live="polite">等待读数</output></header>
+<p>只读查看固件上报的计数和播放状态。实际亮度、画面与声音需在设备上确认。</p>
+<div class="grid">
+<section><h2>画面</h2><dl>
+<div><dt>屏幕</dt><dd id="screen">—</dd></div><div><dt>棱镜开窗</dt><dd id="lens">—</dd></div>
+<div><dt>动画更新 / 秒</dt><dd id="fps">—</dd></div><div><dt>目标帧率</dt><dd id="target">—</dd></div>
+<div><dt>累计跳帧</dt><dd id="skips">—</dd></div><div><dt>扫描间断</dt><dd id="gaps">—</dd></div>
+</dl></section>
+<section><h2>配乐与运行</h2><dl>
+<div><dt>背景配乐</dt><dd id="bgm">—</dd></div><div><dt>音量</dt><dd id="volume">—</dd></div>
+<div><dt>当前曲目 / 总数</dt><dd id="track">—</dd></div><div><dt>背光占空比</dt><dd id="light">—</dd></div>
+<div><dt>运行时间</dt><dd id="uptime">—</dd></div><div><dt>固件</dt><dd id="version">—</dd></div>
+</dl></section></div>
+<section id="history" hidden><label for="point">离线记录 · <span id="when"></span></label><input id="point" type="range" min="0"></section>
+<footer><span id="source"></span><span id="build"></span></footer>
+</main>
+<script>
+'use strict';
+const rows = /* DATA */ null;
+const el = id => document.getElementById(id);
+function show(id,v){el(id).textContent=v??'—'}
+function render(d,last){
+ const ready=d.ready&&!d.panel_error&&!d.audio_error;
+ el('state').classList.toggle('warn',!ready);
+ show('state',!d.ready?'未就绪':d.panel_error?'屏幕异常':d.audio_error?'音频异常':'设备已就绪');
+ show('screen',d.reef_ready===false?'未加载动画':!d.backlight?'已熄屏':d.fixed?'静止对照':'亮屏');
+ show('lens',d.lens_mm===80?'满屏':d.lens_mm+' mm');
+ const dt=last?(d.ts-last.ts)/1000:0;
+ const frames=d.animation_frames-last?.animation_frames;
+ show('fps',dt>0&&last.build===d.build&&d.uptime>=last.uptime&&frames>=0?(frames/dt).toFixed(1):null);
+ show('target',d.target_fps);show('skips',d.animation_skips);show('gaps',d.scan_gaps);
+ show('bgm',!d.bgm_tracks?'未加载':d.volume===0?'静音':d.bgm_playing?'播放中':'未播放');
+ show('volume',d.volume==null?null:d.volume+'%');show('track',(d.bgm_track||'—')+' / '+(d.bgm_tracks??'—'));
+ show('light',d.duty_1024==null?null:Math.round(d.duty_1024*100/1024)+'%');
+ show('uptime',d.uptime+' 秒');show('version','v'+d.version);show('build',d.build)
+}
+if(rows){
+ el('history').hidden=false;show('source','本地记录 · 共 '+rows.length+' 条');
+ const point=el('point');point.max=rows.length-1;point.value=point.max;
+ point.oninput=()=>{const i=Number(point.value);render(rows[i],rows[i-1]);show('when',rows[i].when)};
+ point.oninput()
+}else if(location.protocol==='file:'){
+ show('state','请通过 display_watch.py 打开实时页')
+}else{
+ let last;
+ async function poll(){
+  if(!document.hidden){
+   try{
+    const r=await fetch('/status',{headers:{'X-Tank-View':'1'},cache:'no-store'});
+    const d=await r.json();if(!r.ok||d.error)throw Error();
+    d.ts=Date.now()-d.age;render(d,last);last=d;
+    show('source','设备采样 · '+new Date(d.ts).toLocaleTimeString())
+   }catch{
+    el('state').classList.add('warn');show('state',last?'连接中断，保留上次读数':'读取失败，请核对连接和热点名')
+   }
+  }
+  setTimeout(poll,5000)
+ }
+ poll()
+}
+</script>
+</html>

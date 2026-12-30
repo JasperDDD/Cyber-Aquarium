@@ -1,0 +1,102 @@
+TANK R1.0 BAT2+ | no cell, 10k NTC OK, USB already inserted | ngspice
+* Nominal parameters. build.py replaces the next block in private run directories.
+* BEGIN
+.param lead=0.35 fuse=0.20 iload=0.150 vsupply=5
+.param usb100=0 forceOpen=0 noU3=0 hold=0 delayed=0
+.param rSwFault=1e9 rOutFault=1e9 rInFault=1e9
+.param trip=5 unplug=0 gateCap=100n eff=0.90
+* END
+.options method=gear maxord=2 reltol=0.0003 abstol=1n vntol=2u itl4=100
+.nodeset v(sys)=4.399999 v(gate)=4.38 v(ps)=4.38 v(contact)=4.38 v(vbus)=4.998 v(f1l)=4.999 v(lim)=0.475 v(sw)=0 v(en1)=3.05 v(stress)=0 v(out)=0
+.func pos(x) {max(x,0)}
+.func sat(x) {min(1,max(0,x))}
+.func sm(x) {0.5+0.5*tanh(x)}
+* Press after DC operating point, t=100 to 1100 ms. No battery.
+Vkey key 0 DC 0 PWL(0 0 99.99m 0 100m 1 1100m 1 1100.01m 0)
+* Adapter model: optional overcurrent timer / auto retry. This is a hypothesis.
+Vusb ideal 0 {vsupply}
+Vamm ideal sensed 0
+Sadapt sensed supply one stress protector
+* Illustrative 1.5 A clamp precedes the cable.
+Bps supply src I={min(1.50,v(supply,src)/0.015)}
+Vone one 0 1
+.model protector sw(ron=0.01 roff=100meg vt=0.5 vh=0.4)
+Ctimer stress 0 1u
+Rtimer stress 0 82k
+Btimer 0 stress I={sm((i(Vamm)-trip)/0.008)*pos(1-v(stress))*0.01}
+* The Rdis path approximates a source with a discharged output after cutoff.
+Rdis src 0 1000
+Blead src f1l I={v(src,f1l)/(lead+unplug*1e6*v(key))}
+Rfuse f1l vbus {fuse}
+C1 vbus 0 4.7u
+* Optional extra load BEFORE U2, enabled only for the fault-injection test.
+Bpre vbus 0 I={v(key)*v(vbus)/rInFault}
+* USB500 logic divider; approximate 285k internal pull-down.
+R3 vbus en1 47k
+R4 en1 0 100k
+Rpd en1 0 285k
+* BQ24074 averaged forward path only. No cell charging; CHG open at steady state.
+* Typical current limit, VIN-DPM soft knee, 4.4 V regulation, 0.3 ohm dropout.
+Bq vbus 0 I={0.0011*sat(v(vbus)/3.3)}
+Blim lim 0 V={(0.095+0.380*(1-usb100)*sat((v(en1)-0.4)/1.0))*sat((v(vbus)-4.35)/0.15)}
+Bu2 vbus sys I={min(v(lim),min(pos(v(vbus,sys))/0.30, pos(4.4-v(sys))*40))}
+C3 sys 0 22u
+Rsys sys 0 100k
+* Power pushbutton. D3a BAT54, R10 and gate RC; Q2 represents GPIO1 hold.
+Skey contact 0 key 0 keymod
+.model keymod sw(ron=0.2 roff=1g vt=0.5 vh=0.05)
+.model bat54 d(is=0.2u n=1.18 rs=4)
+D3a ps contact bat54
+D3b pkey contact bat54
+R27 out pkey 10k
+R10 gate ps 10k
+R9 sys gate 100k
+C4 sys gate {gateCap}
+Bhold h 0 V={hold*v(out)*sat((time-0.13)/0.001)*sat((v(out)-2.9)/0.10)}
+Sq2 ps 0 h 0 q2mod
+.model q2mod sw(ron=0.1 roff=1g vt=2.3 vh=0.2)
+* Q1 AO3401A approximated by reverse body diode and continuous channel.
+* Approx 60 mohm at high drive; threshold and transconductance are assumptions.
+Bq1 sys sw I={v(sys,sw)*(1e-9+(1-forceOpen)/(0.06+0.30/(1e-10+pos(v(sys,gate)-1.05)^2)))}
+Db sw sys body
+.model body d(is=2n n=1.25 rs=0.07)
+C6 sw 0 10u
+C7 sw 0 10u
+C21 sw 0 100n
+C22 sw 0 10u
+Rfault1 sw 0 {rSwFault}
+Raux sw 0 2.2k
+R11 sw vina 100
+C5 vina 0 100n
+* TPS63020 averaged DC/DC macro. The 1.5uH inductor is implicit.
+* Continuous UVLO approximation; startup current reduced at low output.
+* VIN current derived from delivered power, not from a forced output waveform.
+Bena ena 0 V={(1-noU3)*sat((v(vina)-1.50)/0.30)*sat((v(sw)-0.4)/0.8)}
+Bic icmd 0 V={v(ena)*min(220*pos(0.5-v(fb)),(0.4+3.6*sat(v(out)/1.2))*min(1,eff*pos(v(sw))/max(0.4,v(out))))}
+Bconv 0 out I={v(icmd)}
+Bdraw sw 0 I={v(icmd)*pos(v(out))/(eff*max(0.4,v(sw)))+0.000025*v(ena)}
+R22 out fb 1meg
+R23 fb 0 180k
+C8 out 0 22u
+C9 out 0 22u
+C10 out 0 22u
+C11 out 0 100n
+C12 out 0 22u
+C15 out 0 1u
+C16 out 0 100n
+C18 out 0 4.7u
+* Alternative load timeline for sensitivity analysis, no firmware emulation.
+Rload out 0 {3.3/(iload*(1-delayed)+0.01*delayed)}
+Bdelay out 0 I={delayed*v(out)*(iload-0.01)/3.3*sat((time-0.12)/0.002)}
+Rfault2 out 0 {rOutFault}
+* J4 and J5 unplugged; U4 inactive, U5 represented by Raux. Parasitics omitted.
+.control
+set wr_singlescale
+set wr_vecnames
+set numdgt=14
+save v(key) v(src) v(f1l) v(vbus) v(sys) v(sw) v(out) v(gate) v(vina) v(fb) v(en1) i(Vamm) v(stress) v(icmd)
+tran 0.1m 1.50 0 0.25m
+wrdata run.dat v(key) v(src) v(f1l) v(vbus) v(sys) v(sw) v(out) v(gate) v(vina) v(fb) v(en1) i(Vamm) v(stress) v(icmd)
+quit
+.endc
+.end
