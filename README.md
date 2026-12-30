@@ -1,16 +1,18 @@
 # 赛博鱼缸（Cyber Aquarium）
 
-单机版 · 鱼缸主板 R1.0 BAT2+ · 固件 v1.4.8 · [CC BY-NC-SA 4.0](LICENSE)
+单机版 · ESP32-S3 · D395 方屏 · [CC BY-NC-SA 4.0](LICENSE)
 
 > **未经另行授权，禁止商用。** 欢迎个人 DIY、学习和非商业性改作。不得利用本项目的设计、固件或其改版销售整机、主板、外壳、套件或预刷固件模块。公开分享时请署名、附上许可链接并注明改动，分享改版还须遵守相同方式共享条款。详见[授权说明](#授权协议与使用范围)。
 
 一块 ESP32-S3-WROOM-1-N16R8 驱动 D395N930UV0 方屏和 MAX98357A 功放。将 45° 立方分光棱镜放在屏幕上方，正面就能看到悬浮的海底景观。仓库提供主板、物料清单、三种尺寸外壳、固件和本地工具，可以从打样一路做到无线更新。
 
-**第一次接线前**请先看 [J2 极性图](hardware/visuals/j2-battery-polarity-check.png)。电池接 J2，**1 脚负极、2 脚正极**，务必用万用表确认。扬声器接 J5，温感探头接 J6。
+**第一次接线前**请先看 [J2 极性图](hardware/visuals/j2-battery-polarity-check.webp)。电池接 J2，**1 脚负极、2 脚正极**，务必用万用表确认。扬声器接 J5，温感探头接 J6。
 
-[硬件与装配](docs/hardware-and-assembly.md) · [编译与刷机](docs/flashing-and-ota.md) · [自定义配乐](docs/custom-bgm-and-assets.md) · [离线 3D 装配图](hardware/visuals/tank-v3-3d-assembly.html)
+[硬件与装配](docs/hardware-and-assembly.md) · [编译与刷机](docs/flashing-and-ota.md) · [自定义配乐](docs/custom-bgm-and-assets.md)
 
-![50、60、70 mm 棱镜对应的 V3 上盖、开窗和装配高度](hardware/visuals/v3-prism-50-60-70mm-comparison.png)
+**[打开硬件装配页](hardware/visuals/index.html)**，可查看 [分层拆装](hardware/visuals/index.html#70-open)、[电源键剖面](hardware/visuals/index.html#key) 和 [PCB 焊接对照](hardware/visuals/index.html#pcb)。下载这一个 HTML 文件即可离线旋转模型、切换主板正反面、查位号、记录焊接进度和下载打印包。
+
+![50、60、70 mm 棱镜对应的上盖、开窗和装配高度](hardware/visuals/prism-sizes.webp)
 
 ## 单机功能
 
@@ -50,7 +52,7 @@ for f in dist/*.aq; do ./firmware/ota.sh verify "$f"; done
 ./firmware/ota.sh flash-usb dist/tank-1.4.8-usb-migration.zip
 ```
 
-收到 `HOLD=1` 和 `ready=1` 后松手。通过 USB 串口发送 `LOCALINFO` 获取实际热点名、热点密码和管理码。连接热点后访问 [鱼缸控制台](http://192.168.4.1:8080/)，按 [首次配网说明](docs/flashing-and-ota.md) 配置可信的 2.4 GHz 网络和本地访问文件。网页控制对同一子网开放，避免接入不可信网络。
+收到 `HOLD=1` 和 `ready=1` 后松手。用密码 **`88888888`** 连接鱼缸的 `Aquarium-XXXXXX` 热点，访问 [鱼缸控制台](http://192.168.4.1:8080/)，按 [首次配网说明](docs/flashing-and-ota.md) 配置可信的 2.4 GHz 网络和本地访问文件。命令行需要的 20 位管理码通过 USB 串口发送 `LOCALINFO` 获取。热点密码公开，附近连入热点的设备也可以操作网页，请只在可信环境中使用。
 
 ### 4. 更换自己的配乐
 
@@ -72,7 +74,7 @@ cyber-aquarium-opensource/
 ├── LICENSE                         # CC BY-NC-SA 4.0 非商业性使用许可
 ├── README.md                       # 项目总览与快速上手指南
 ├── docs/
-│   ├── hardware-and-assembly.md    # PCB 打样、J2 电池极性核对、D395 屏幕与 V3/V3.2 外壳装配指南
+│   ├── hardware-and-assembly.md    # PCB 打样、J2 电池极性核对、D395 屏幕与外壳装配指南
 │   ├── custom-bgm-and-assets.md    # 背景配乐（BGM）支持详解、自定义 MP3/WAV 转码与动画资源说明
 │   └── flashing-and-ota.md         # ESP-IDF 编译、自签密钥生成、首次 USB-C 刷机与局域网无线 OTA
 ├── hardware/
@@ -85,10 +87,10 @@ cyber-aquarium-opensource/
 │   │   ├── tank-pcb-bom-detailed.csv # 鱼缸主板详细器件规格、位号与贴装说明
 │   │   └── tank-offboard-and-screws.csv # 屏幕、45° 分光棱镜、523450 电池、扬声器、NTC 与 M2/M3 螺钉清单
 │   ├── enclosure-v3/
-│   │   ├── stl/                    # V3 底座、托盘、50/60/70mm 棱镜上盖及 V3.2 电源按键导向座 STL
-│   │   ├── step/                   # 底座、上盖、托盘、锁点与 V3.2 导向座 STEP
+│   │   ├── stl/                    # 底座、托盘、50/60/70 mm 上盖与一体式电源键导向座 STL
+│   │   ├── step/                   # 底座、上盖、托盘、锁点与一体导向座 STEP
 │   │   └── cad/                    # 参数化结构生成与 STL 干涉检查脚本 + USB-C 遮光贴 1:1 刀模 SVG
-│   └── visuals/                    # 交互式 3D 爆炸装配预览网页 (tank-v3-3d-assembly.html) 与关键装配核对图
+│   └── visuals/                    # 单文件 3D 装配与 PCB 焊接页 (index.html) 及装配核对图
 ├── firmware/
 │   ├── partitions/                 # 16 MiB Flash 代码与 reef/bgm 资源解耦分区表
 │   ├── apps/tank/                  # ESP32-S3 鱼缸主固件源码（含双核显示驱动、QOA 配乐引擎与实时生态）
@@ -100,6 +102,7 @@ cyber-aquarium-opensource/
 └── tools/
     ├── encode_bgm_qoa.py           # 自定义配乐一键转码工具 (MP3/WAV/MP4/FLAC -> -16 LUFS 16kHz AQB1 bgm.qoa)
     ├── make_demo_assets.py         # 无版权几何示例动画 (reef.rle) + 海洋和弦示例配乐 (bgm.qoa) 生成器
+    ├── build_hardware_view.py      # 刷新离线硬件页的模型、板图与下载包
     ├── display_watch.py            # 浏览器只读显示状态核对工具
     └── sync_from_dev.py            # 按白名单同步通用源码，支持 --dry-run
 ```

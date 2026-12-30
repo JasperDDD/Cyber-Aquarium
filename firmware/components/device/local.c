@@ -20,7 +20,9 @@
 #define PORT 8080
 static esp_netif_t *ap_if, *sta_if;
 static char ssid[24];
-static struct { char ap[17], admin[21]; } access_code;
+#define TANK_AP_PASSWORD "88888888"
+// Retain the 38-byte NVS layout for rollback. Only the admin code is read by this build.
+static struct { char legacy_ap[17], admin[21]; } access_code;
 static wifi_config_t ap_wifi_cfg;
 static nvs_handle_t store;
 static atomic_bool configured, online, scanning, ap_active = true, ap_wake_req;
@@ -108,24 +110,23 @@ void local_radio(esp_netif_t *sta, const uint8_t *mac) {
     if (err == ESP_ERR_NVS_NOT_FOUND) {
         // Only the first provisioning needs a separate radio start for RNG entropy.
         ESP_ERROR_CHECK(esp_wifi_start());
-        random_text(access_code.ap, 16);
+        random_text(access_code.legacy_ap, 16);  // Older firmware requires a 16-character field.
         random_text(access_code.admin, 20);
         ESP_ERROR_CHECK(esp_wifi_stop());
         ESP_ERROR_CHECK(nvs_set_blob(store, "access", &access_code, sizeof(access_code)));
         ESP_ERROR_CHECK(nvs_commit(store));
     } else {
         ESP_ERROR_CHECK(err);
-        ESP_ERROR_CHECK(n == sizeof(access_code) && strnlen(access_code.ap, 17) == 16 &&
+        ESP_ERROR_CHECK(n == sizeof(access_code) &&
                         strnlen(access_code.admin, 21) == 20 ? ESP_OK : ESP_FAIL);
     }
     // Configure security before the AP starts. Never expose an open setup AP.
     ap_if = esp_netif_create_default_wifi_ap();
     assert(ap_if);
     snprintf(ssid, sizeof(ssid), "Aquarium-%02X%02X%02X", mac[3], mac[4], mac[5]);
-    wifi_config_t cfg = {.ap = {.channel = 6, .beacon_interval = 200,
+    wifi_config_t cfg = {.ap = {.password = TANK_AP_PASSWORD, .channel = 6, .beacon_interval = 200,
                                 .max_connection = 2, .authmode = WIFI_AUTH_WPA2_PSK}};
     strcpy((char *)cfg.ap.ssid, ssid);
-    strcpy((char *)cfg.ap.password, access_code.ap);
     ap_wifi_cfg = cfg;
     ap_active = true;
     ap_touch_at = millis();
@@ -191,7 +192,7 @@ void local_poll(void) {
 
 // Explicit request over the physically connected console only. Never log in status.
 void local_print_access(void) {
-    printf("LOCALINFO %s %s %s\n", ssid, access_code.ap, access_code.admin);
+    printf("LOCALINFO %s %s %s\n", ssid, TANK_AP_PASSWORD, access_code.admin);
     fflush(stdout);
 }
 

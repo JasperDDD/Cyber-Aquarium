@@ -159,13 +159,12 @@ def verify(g,b,tray,lids):
 if __name__=='__main__':
     print('CadQuery',cq.__version__,'V3 345 guide V3.2. Nominal CAD, units mm.')
     out.mkdir(exist_ok=True,parents=True)
-    for name,part in [('plunger',rod),('guide',original)]:
-        path='tank_power_'+name+'.stl'
-        ref=(src/'stl'/path).read_bytes()
-        tmp=out/('ref_'+path)
-        cq.exporters.export(bed(part,90),str(tmp),tolerance=.04,angularTolerance=.16)
-        assert tmp.read_bytes()==ref
-        print('PASS original byte match',path,hashlib.sha256(ref).hexdigest())
+    path='tank_power_plunger.stl'
+    ref=(src/'stl'/path).read_bytes()
+    tmp=out/('ref_'+path)
+    cq.exporters.export(bed(rod,90),str(tmp),tolerance=.04,angularTolerance=.16)
+    assert tmp.read_bytes()==ref
+    print('PASS plunger byte match',path,hashlib.sha256(ref).hexdigest())
     a=one_piece()
     assert len(a.Solids())==1 and a.isValid()
     stem='tank_power_guide_V32'
@@ -180,6 +179,8 @@ if __name__=='__main__':
     lids=[load_step(f'lid_{n}_M2_V3') for n in (50,60,70)]
     verify(g,b,tray,lids)
     cq.exporters.export(bed(a,-90),str(out/(stem+'.stl')),tolerance=.006,angularTolerance=.06)
+    assert (out/(stem+'.stl')).read_bytes()==(src/'stl'/(stem+'.stl')).read_bytes()
+    print('PASS one-piece guide byte match')
     for tag,part in [('wall',b.intersect(v.block(19,10,18.9,x,y+2,z-11))),('guide',g),
                      ('cap',v.rubber_345(role)),('rod',rod),('old',original)]:
         cq.exporters.export(part,str(out/(tag+'-mounted.stl')),tolerance=.006,angularTolerance=.07)
