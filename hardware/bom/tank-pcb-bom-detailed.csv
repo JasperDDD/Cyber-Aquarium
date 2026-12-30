@@ -1,0 +1,41 @@
+﻿立创商品编号,单台鱼缸用量,鱼缸位号,用途,制造商料号,规格,封装,立创商城链接,装配说明
+C2913202,1,U1,主控模组,ESP32-S3-WROOM-1-N16R8,ESP32-S3 · 16 MB Flash / 8 MB PSRAM,"SMD,25.5x18mm",https://item.szlcsc.com/3198300.html,选 WROOM-1-N16R8，板载天线。中心地焊盘建议回流
+C2861252,1,U2,充电与电源路径,BQ24074RGTT,BQ24074 · 单节 4.2 V,VQFN-16-EP(3x3),https://item.szlcsc.com/3065929.html,U2 底部散热焊盘。J6 须另配温感，核对电芯允许充电电流
+C15483,1,U3,升降压,TPS63020DSJR,TPS63020 可调输出 · DSJ 14 + EP,VSON-14-EP(3x4),https://item.szlcsc.com/16162.html,U3 按 TPS63020DSJR 买。封装库名含 63021，电路使用 R22、R23 反馈
+C910544,1,U5,音频功放,MAX98357AETE+T,MAX98357A · I²S,TQFN-16-EP(3x3),https://item.szlcsc.com/978950.html,鱼缸 U5。+T 为订货后缀，底部焊盘建议回流
+C58756,1,U4,背光驱动,TPS61165DBVR,TPS61165 升压,SOT-23-6,https://item.szlcsc.com/59801.html,鱼缸 U4。按现版保留 R19，不自行提高背光电流
+C165948,1,J1,USB-C 母座,TYPE-C-31-M-12,16P 卧贴 · 供电及原生 USB,SMD,https://item.szlcsc.com/177331.html,按 HRO 完整型号，核对 4 个固定槽。无需另买 UART 下载器
+C173752,1,J2,电池插座,S2B-PH-K-S(LF)(SN),JST PH 2P · 卧式弯插,"弯插,P=2mm",https://item.szlcsc.com/185142.html,鱼缸板 J2 背装，1 负 2 正。先用空座实测极性，电池另购
+C131337,1,J5,扬声器插座,B2B-PH-K-S(LF)(SN),JST PH 2P · 立式直插,"插件,P=2mm",https://item.szlcsc.com/142630.html,鱼缸 J5 正面，1 为 SPK+，2 为 SPK−，勿接电池或把 SPK− 接地
+C358684,1,J6,温感排针,MTP125-1102S1,2.54 mm · 1×2 直公针,"插件,P=2.54mm",https://item.szlcsc.com/333684.html,此项只含 J6 板端排针。另买 1 支 NTC 探头和配套母插
+C202114,1,J4,D395 排线座,FH12-40S-0.5SH(55),FH12 · 40P / 0.5 mm 下接触,"SMD,P=0.5mm,卧贴",https://item.szlcsc.com/203291.html,鱼缸 J4 背面。仅配 P0，屏 1 接座 40，金手指朝 PCB
+C408407,1,L1,主电源电感,MWSA0503S-1R5MT,1.5 µH ±20% · Isat 9 A,"SMD,5.4x5.2mm",https://item.szlcsc.com/397759.html,鱼缸板 L1 各一，标记 1R5。用国内商品页，国际站原链接未返回商品
+C6807731,1,L2,背光电感,MWSA0503S-150MT,15 µH ±20% · Isat 2 A,0503,https://item.szlcsc.com/7769197.html,仅鱼缸 L2，标记 150。与 L1 外形相近，电感量相差十倍
+C110293,1,SW1,电源按键,SKRTLAE010,侧按常开 · 4.5 × 3.4 × 3.3 mm,"SMD,4.5x3.4mm",https://item.szlcsc.com/111515.html,鱼缸板 SW1，带定位柱。核对开关前伸与孔位，区别于 RESET / BOOT
+C115357,2,"SW2,SW3",复位和下载按键,SKRKAEE020,顶按常开 · 高 2 mm,"SMD,3.9x2.9mm",https://item.szlcsc.com/116605.html,SW2、SW3 用 SKRKAEE020。鱼缸 SW2 装背面
+C84140,1,F1,自恢复保险丝,MF-MSMF075-2,750 mA / 13.2 V · PPTC,1812,https://item.szlcsc.com/85308.html,鱼缸板 F1
+C15127,1,Q1,P 沟道 MOS,AO3401A,AO3401A · P 型,SOT-23,https://item.szlcsc.com/15801.html,鱼缸板 Q1，与 Q2 不可混
+C20917,1,Q2,N 沟道 MOS,AO3400A,AO3400A · N 型,SOT-23,https://item.szlcsc.com/21629.html,鱼缸板 Q2，电源保持电路
+C37704,1,D3,双肖特基,"BAT54C,215",BAT54C · 共阴极,SOT-23,https://item.szlcsc.com/38684.html,鱼缸板 D3。共阴极 C 后缀，3 脚为共阴极
+C84992,1,D2,肖特基,RB160M-60TR,1 A / 60 V,SOD-123F,https://item.szlcsc.com/86164.html,鱼缸 D2 背光回路，注意极性
+C2296,1,D1,充电指示灯,KT-0805Y,黄色 LED · 584–594 nm,0805,https://item.szlcsc.com/2669.html,设计值写 Amber，商城料号为黄色，按此灯色采购
+C354262,2,"C1,C18",贴片电容,CC0805KKX7R8BB475,4.7 µF ±10% 25V · X7R,0805,https://item.szlcsc.com/330335.html,BOM 要求 10 V，所选料为 25 V。保留 X7R
+C380347,4,"C2,C6,C7,C22",贴片电容,TCC0805X7R106K160FT,10 µF ±10% 16V · X7R,0805,https://item.szlcsc.com/352752.html,BOM 要求 10 V，所选料为 16 V。保留 X7R
+C907991,5,"C3,C8,C9,C10,C12",贴片电容,GRM21BZ71A226ME15L,22 µF ±20% 10V · X7R,0805,https://item.szlcsc.com/973892.html,鱼缸板各 5 颗。22 µF / 10 V / X7R / 0805，代换须核对直流偏压降容
+C49678,6,"C4,C5,C11,C14,C16,C21",贴片电容,CC0805KRX7R9BB104,100 nF ±10% 50V · X7R,0805,https://item.szlcsc.com/50686.html,
+C376929,4,"C13,C15,C17,C19",贴片电容,TCC0805X7R105M500FT,1 µF ±20% 50V · X7R,0805,https://item.szlcsc.com/349288.html,含鱼缸 C19 背光输出。四颗统一用 50 V，勿换成低耐压 1 µF
+C5378,1,C20,贴片电容,CL21B224KBFNNNE,220 nF ±10% 50V · X7R,0805,https://item.szlcsc.com/5810.html,
+C84375,2,"R1,R2",贴片电阻,RC0805FR-075K1L,5.1kΩ ±1% 1/8 W,0805,https://item.szlcsc.com/85545.html,
+C126351,1,R3,贴片电阻,RC0805FR-0747KL,47kΩ ±1% 1/8 W,0805,https://item.szlcsc.com/137631.html,
+C96346,4,"R4,R9,R20,R21",贴片电阻,RC0805FR-07100KL,100kΩ ±1% 1/8 W,0805,https://item.szlcsc.com/97550.html,
+C483094,1,R5,贴片电阻,RC0805FR-073K32L,3.32kΩ ±1% 1/8 W,0805,https://item.szlcsc.com/490955.html,鱼缸板 R5
+C2930162,1,R6,贴片电阻,FRC0805F1871TS,1.87kΩ ±1% 1/8 W,0805,https://item.szlcsc.com/3267095.html,仅鱼缸 R6，充电设定约 476 mA，实际受输入限流及温度影响
+C114548,1,R7,贴片电阻,RC0805FR-0768KL,68kΩ ±1% 1/8 W,0805,https://item.szlcsc.com/115792.html,
+C114555,1,R8,贴片电阻,RC0805FR-071K5L,1.5kΩ ±1% 1/8 W,0805,https://item.szlcsc.com/115799.html,
+C84376,6,"R10,R12,R13,R18,R26,R27",贴片电阻,RC0805FR-0710KL,10kΩ ±1% 1/8 W,0805,https://item.szlcsc.com/85546.html,
+C105577,1,R11,贴片电阻,RC0805FR-07100RL,100Ω ±1% 1/8 W,0805,https://item.szlcsc.com/106792.html,
+C107700,2,"R15,R22",贴片电阻,RC0805FR-071ML,1MΩ ±1% 1/8 W,0805,https://item.szlcsc.com/108919.html,鱼缸板各 2 颗，R15 用于电池采样，R22 用于稳压反馈
+C114558,1,R16,贴片电阻,RC0805FR-07150KL,150kΩ ±1% 1/8 W,0805,https://item.szlcsc.com/115802.html,
+C96347,1,R19,贴片电阻,RC0805FR-0710RL,10Ω ±1% 1/8 W,0805,https://item.szlcsc.com/97551.html,仅鱼缸 R19，背光反馈 10 Ω，约 20 mA 总电流
+C137586,1,R23,贴片电阻,RC0805FR-07180KL,180kΩ ±1% 1/8 W,0805,https://item.szlcsc.com/148902.html,鱼缸板 R23，180 kΩ，与 R22 的 1 MΩ 组合
+C107702,2,"R24,R25",贴片电阻,RC0805FR-0722RL,22Ω ±1% 1/8 W,0805,https://item.szlcsc.com/108921.html,鱼缸板 R24、R25，背面 USB 串联电阻

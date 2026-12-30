@@ -1,0 +1,119 @@
+# 赛博鱼缸（Cyber Aquarium）
+
+单机版 · 鱼缸主板 R1.0 BAT2+ · 固件 v1.4.8 · [CC BY-NC-SA 4.0](LICENSE)
+
+一块 ESP32-S3-WROOM-1-N16R8 驱动 D395N930UV0 方屏和 MAX98357A 功放。将 45° 立方分光棱镜放在屏幕上方，正面就能看到悬浮的海底景观。仓库提供主板、物料清单、三种尺寸外壳、固件和本地工具，可以从打样一路做到无线更新。
+
+**第一次接线前**请先看 [J2 极性图](hardware/visuals/j2-battery-polarity-check.png)。电池接 J2，**1 脚负极、2 脚正极**，务必用万用表确认。扬声器接 J5，温感探头接 J6。
+
+[硬件与装配](docs/hardware-and-assembly.md) · [编译与刷机](docs/flashing-and-ota.md) · [自定义配乐](docs/custom-bgm-and-assets.md) · [离线 3D 装配图](hardware/visuals/tank-v3-3d-assembly.html)
+
+![50、60、70 mm 棱镜对应的 V3 上盖、开窗和装配高度](hardware/visuals/v3-prism-50-60-70mm-comparison.png)
+
+## 单机功能
+
+- **画面**。480×480 RGB565 方屏，目标 24 FPS。50、60、70 mm 棱镜分别使用 300×308、366×376、432×444 像素开窗，也可切换满屏。C 矢量引擎在 8 位调色板画布上绘制水面、光斑、海草、水母和鱼群，支持四种主题、轻敲缸壁、投喂互动和开关机巨浪动画。
+- **背景配乐（BGM）**。MAX98357A 通过 I²S 驱动 8 Ω 扬声器，支持 0–100 级音量、淡入淡出和水花音效混音。多曲目按轮次洗牌，每首每轮播放一次，跨轮避免相邻重复。网页可开关配乐、切歌、调音和静音。亮屏时双击 SW1 静音或恢复，三击切歌或开始播放。
+- **自定义资源**。支持 MP3、WAV、MP4、FLAC 等本地音源一键转码为 16 kHz 单声道 AQB1 QOA，响度目标 −16 LUFS。独立配乐区合计约可存 16 分钟，支持签名后局域网热更新，无需重启。仓库不附带影视原声或第三方角色动画包。可在本地生成几何示例动画和四首合成和弦，也可导入自己有权使用的素材。
+- **供电与更新**。SW1 单击熄屏或唤醒，长按满 2 秒后松手关机。支持电池采样、低电量提醒、温感充电保护和热点空闲休眠。16 MiB Flash 分为双 2 MiB OTA 槽、6 MiB 动画区和 5.9375 MiB 配乐区，另有启动及配置空间。升级包由本地 ECDSA P-256 密钥签名。
+
+## 快速上手
+
+以下命令均在仓库根目录执行。主机测试需要 Bash、GCC、Python 3.10+ 和 `cryptography`。构建和使用 `ota.sh` 还需要安装 ESP-IDF v5.5.x 的 esp32s3 工具链，并将 `IDF_PATH` 指向 ESP-IDF 源码目录。
+
+### 1. 先做离线自检
+
+```bash
+bash firmware/tests/host/run.sh
+```
+
+脚本在临时目录内生成示例，对显示、按键、供电、动画、配乐和资源头运行 C11 ASan/UBSan 检查，再执行 11 项离线 OTA 测试。无需开发板、私钥、FFmpeg 或预制媒体。
+
+### 2. 准备密钥、示例资源与刷机包
+
+```bash
+./firmware/ota.sh keygen
+python3 -B tools/make_demo_assets.py --out-dir dist/demo
+./firmware/ota.sh build --reef dist/demo/reef.rle --bgm dist/demo/bgm.qoa
+for f in dist/*.aq; do ./firmware/ota.sh verify "$f"; done
+```
+
+保管好 `firmware/.keys/`，不要分享或覆盖私钥。构建会在 `dist/` 下生成固件、动画、配乐三个签名包和首次 USB 刷机 ZIP。只有提供相应的资源文件，刷机包才包含对应的画面和配乐。
+
+### 3. 首次 USB-C 刷入和配网
+
+按 [装配指南](docs/hardware-and-assembly.md) 核对电源及排线，连接 USB-C 数据线，持续按住 SW1，执行以下命令。
+
+```bash
+./firmware/ota.sh flash-usb dist/tank-1.4.8-usb-migration.zip
+```
+
+收到 `HOLD=1` 和 `ready=1` 后松手。通过 USB 串口发送 `LOCALINFO` 获取实际热点名、热点密码和管理码。连接热点后访问 [鱼缸控制台](http://192.168.4.1:8080/)，按 [首次配网说明](docs/flashing-and-ota.md) 配置可信的 2.4 GHz 网络和本地访问文件。网页控制对同一子网开放，避免接入不可信网络。
+
+### 4. 更换自己的配乐
+
+把有权使用的音源放入 `my_music/`，安装 FFmpeg 和 NumPy 后执行以下命令。上传前接稳 USB 供电、熄屏并等待音频停止。示例地址适用于直连鱼缸热点，走路由器时请改用鱼缸的实际地址。
+
+```bash
+set -o pipefail
+python3 -B tools/encode_bgm_qoa.py ./my_music dist/custom.qoa &&
+pkg=$(./firmware/ota.sh pack-bgm --src dist/custom.qoa --version 1.4.8 | tail -n 1) &&
+./firmware/ota.sh verify "$pkg" && ./firmware/ota.sh upload 192.168.4.1 "$pkg" --stable-usb
+```
+
+等工具确认新配乐包已加载，再唤醒屏幕并开启 BGM。详见 [自定义配乐与热更新](docs/custom-bgm-and-assets.md)。
+
+## 仓库目录结构
+
+```text
+cyber-aquarium-opensource/
+├── LICENSE                         # CC BY-NC-SA 4.0 非商用开源许可证
+├── README.md                       # 项目总览与快速上手指南
+├── docs/
+│   ├── hardware-and-assembly.md    # PCB 打样、J2 电池极性核对、D395 屏幕与 V3/V3.2 外壳装配指南
+│   ├── custom-bgm-and-assets.md    # 背景配乐（BGM）支持详解、自定义 MP3/WAV 转码与动画资源说明
+│   └── flashing-and-ota.md         # ESP-IDF 编译、自签密钥生成、首次 USB-C 刷机与局域网无线 OTA
+├── hardware/
+│   ├── pcb/
+│   │   ├── kicad/                  # KiCad 10 完整鱼缸主板原理图、PCB、封装库与 D395 引脚校验脚本
+│   │   ├── jlceda/                 # 嘉立创 EDA 专业版工程文件 (tank-R1.0.epro2)
+│   │   └── gerber/                 # 可直接上传嘉立创打样的双层板 Gerber (tank-R1.0-2L-Gerber.zip)
+│   ├── bom/
+│   │   ├── tank-lcsc-oneclick.csv  # 嘉立创商城/SMT 一键导入 BOM（纯鱼缸主板 40 种立创 C 编号 / 68 颗器件）
+│   │   ├── tank-pcb-bom-detailed.csv # 鱼缸主板详细器件规格、位号与贴装说明
+│   │   └── tank-offboard-and-screws.csv # 屏幕、45° 分光棱镜、523450 电池、扬声器、NTC 与 M2/M3 螺钉清单
+│   ├── enclosure-v3/
+│   │   ├── stl/                    # V3 底座、托盘、50/60/70mm 棱镜上盖及 V3.2 电源按键导向座 STL
+│   │   ├── step/                   # 底座、上盖、托盘、锁点与 V3.2 导向座 STEP
+│   │   └── cad/                    # 参数化结构生成与 STL 干涉检查脚本 + USB-C 遮光贴 1:1 刀模 SVG
+│   └── visuals/                    # 交互式 3D 爆炸装配预览网页 (tank-v3-3d-assembly.html) 与关键装配核对图
+├── firmware/
+│   ├── partitions/                 # 16 MiB Flash 代码与 reef/bgm 资源解耦分区表
+│   ├── apps/tank/                  # ESP32-S3 鱼缸主固件源码（含双核显示驱动、QOA 配乐引擎与实时生态）
+│   ├── components/                 # 电源保持 (aquarium_power)、本地网页/OTA (device)、图形与世界逻辑组件
+│   ├── tests/host/                 # 主机端 ASan/UBSan C11 单元测试与离线 OTA 协议单元测试
+│   ├── idf-env.sh                  # ESP-IDF 环境加载脚本
+│   ├── ota.py                      # 自签密钥生成、固件编译打包、配乐/动画独立签名与局域网断点续传工具
+│   └── ota.sh                      # ota.py 快捷命令入口
+└── tools/
+    ├── encode_bgm_qoa.py           # 自定义配乐一键转码工具 (MP3/WAV/MP4/FLAC -> -16 LUFS 16kHz AQB1 bgm.qoa)
+    ├── make_demo_assets.py         # 无版权几何示例动画 (reef.rle) + 海洋和弦示例配乐 (bgm.qoa) 生成器
+    ├── display_watch.py            # 浏览器只读显示状态核对工具
+    └── sync_from_dev.py            # 按白名单同步通用源码，支持 --dry-run
+```
+
+## 只读查看运行状态
+
+填写好 `firmware/.keys/access.txt` 中的实际热点名后，在装有 `cryptography` 的 Python 环境执行以下命令，打开终端输出的本机地址。
+
+```bash
+python3 -B tools/display_watch.py --ip 192.168.4.1
+```
+
+页面每 5 秒读取一次设备状态，显示动画计数推算的帧率、扫描间断、背光和配乐状态，不采集屏幕像素。使用 `--recording` 指定本地 JSONL 可生成 `dist/display-watch.html` 离线核对页。每行应为一次完整的 `/api/status` 响应，并额外包含 ISO 8601 字符串 `when` 和以秒为单位的数值时间戳 `time`。原始记录可能包含网络信息，请保留在本地。
+
+## 维护与授权
+
+通用源码可用 `python3 -B tools/sync_from_dev.py --dry-run` 预览变更。默认读取同级开发目录，也可用 `--dev-root` 指定。去掉 `--dry-run` 会覆盖白名单中的对应源码，新增文件与单机专用入口需要单独审阅。同步后请重新自检和编译。
+
+本项目原创设计、代码与文档采用 [CC BY-NC-SA 4.0（署名-非商业性使用-相同方式共享）](LICENSE)。分享前请排除本地访问配置、私钥、构建产物和自备媒体。

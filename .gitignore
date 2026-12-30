@@ -1,0 +1,37 @@
+# Local OTA private keys & device credentials (NEVER commit!)
+firmware/.keys/
+.keys/
+*.pem
+*.der
+access.txt
+
+# Proprietary / user-transcoded runtime media assets (1C clean-tree policy)
+*.rle
+*.qoa
+*.aq
+*.mp3
+*.mp4
+*.wav
+*.flac
+*.m4a
+*.ogg
+*.[Rr][Ll][Ee]
+*.[Qq][Oo][Aa]
+*.[Mm][Pp][34]
+*.[Ww][Aa][Vv]
+*.[Ff][Ll][Aa][Cc]
+*.[Mm]4[Aa]
+*.[Oo][Gg][Gg]
+
+# Build outputs & temporary directories
+dist/
+build/
+**/build/
+firmware/apps/tank/sdkconfig
+firmware/apps/tank/sdkconfig.old
+__pycache__/
+*.py[cod]
+.DS_Store
+*.kicad_prl
+*-backups/
+hardware/pcb/kicad/power-sim/out/

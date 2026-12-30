@@ -1,0 +1,77 @@
+Reference,Value,Footprint,Circuit
+J1,TYPE-C-31-M-12 (5V + USB),Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12,USB and battery
+R1,5.1k 1%,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,USB and battery
+R2,5.1k 1%,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,USB and battery
+F1,0.75A resettable fuse,Fuse:Fuse_1812_4532Metric,USB and battery
+C1,4.7uF 10V X7R,Capacitor_SMD:C_0805_2012Metric,USB and battery
+U2,BQ24074RGTT,Package_DFN_QFN:VQFN-16-1EP_3x3mm_P0.5mm_EP1.8x1.8mm,USB and battery
+R3,47k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,USB and battery
+R4,100k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,USB and battery
+R5,3.32k 1%,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,USB and battery
+R6,1.87k 1%,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,USB and battery
+R7,68k 1%,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,USB and battery
+C2,10uF 10V X7R,Capacitor_SMD:C_0805_2012Metric,USB and battery
+C3,22uF 10V X7R,Capacitor_SMD:C_0805_2012Metric,USB and battery
+J2,S2B-PH-K-S(LF)(SN) BAT,Connector_JST:JST_PH_S2B-PH-K_1x02_P2.00mm_Horizontal,USB and battery
+R8,1.5k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,USB and battery
+D1,Amber LED,LED_SMD:LED_0805_2012Metric,USB and battery
+TP1,VBAT,TestPoint:TestPoint_Pad_D1.5mm,USB and battery
+TP2,GND,TestPoint:TestPoint_Pad_D1.5mm,USB and battery
+Q1,AO3401A,Package_TO_SOT_SMD:SOT-23,Power switch and 3.3 V
+R9,100k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,Power switch and 3.3 V
+R10,10k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,Power switch and 3.3 V
+C4,100nF X7R,Capacitor_SMD:C_0805_2012Metric,Power switch and 3.3 V
+U3,TPS63020DSJR,Aquarium:TPS63021_DSJ,Power switch and 3.3 V
+L1,MWSA0503S-1R5MT,Inductor_SMD:L_Sunlord_MWSA0503S_5.4x5.2mm,Power switch and 3.3 V
+R11,100R,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,Power switch and 3.3 V
+C5,100nF X7R,Capacitor_SMD:C_0805_2012Metric,Power switch and 3.3 V
+C6,10uF 10V X7R,Capacitor_SMD:C_0805_2012Metric,Power switch and 3.3 V
+C7,10uF 10V X7R,Capacitor_SMD:C_0805_2012Metric,Power switch and 3.3 V
+C8,22uF 10V X7R,Capacitor_SMD:C_0805_2012Metric,Power switch and 3.3 V
+C9,22uF 10V X7R,Capacitor_SMD:C_0805_2012Metric,Power switch and 3.3 V
+C10,22uF 10V X7R,Capacitor_SMD:C_0805_2012Metric,Power switch and 3.3 V
+TP3,3V3,TestPoint:TestPoint_Pad_D1.5mm,Power switch and 3.3 V
+U1,ESP32-S3-WROOM-1-N16R8,RF_Module:ESP32-S3-WROOM-1,"ESP32-S3, boot control and battery ADC"
+C11,100nF X7R,Capacitor_SMD:C_0805_2012Metric,"ESP32-S3, boot control and battery ADC"
+C12,22uF 10V X7R,Capacitor_SMD:C_0805_2012Metric,"ESP32-S3, boot control and battery ADC"
+R12,10k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,"ESP32-S3, boot control and battery ADC"
+C13,1uF X7R,Capacitor_SMD:C_0805_2012Metric,"ESP32-S3, boot control and battery ADC"
+R13,10k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,"ESP32-S3, boot control and battery ADC"
+SW2,SKRKAEE020 RESET,Button_Switch_SMD:SW_Push_SPST_NO_Alps_SKRK,"ESP32-S3, boot control and battery ADC"
+SW3,SKRKAEE020 BOOT,Button_Switch_SMD:SW_Push_SPST_NO_Alps_SKRK,"ESP32-S3, boot control and battery ADC"
+R15,1M 1%,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,"ESP32-S3, boot control and battery ADC"
+R16,150k 1%,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,"ESP32-S3, boot control and battery ADC"
+C14,100nF X7R,Capacitor_SMD:C_0805_2012Metric,"ESP32-S3, boot control and battery ADC"
+J4,FH12-40S-0.5SH D395N930UV0,Connector_FFC-FPC:Hirose_FH12-40S-0.5SH_1x40-1MP_P0.50mm_Horizontal,D395N930UV0 parallel RGB LCD and LED backlight
+C15,1uF X7R,Capacitor_SMD:C_0805_2012Metric,D395N930UV0 parallel RGB LCD and LED backlight
+C16,100nF X7R,Capacitor_SMD:C_0805_2012Metric,D395N930UV0 parallel RGB LCD and LED backlight
+R18,10k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,D395N930UV0 parallel RGB LCD and LED backlight
+C17,1uF X7R,Capacitor_SMD:C_0805_2012Metric,D395N930UV0 parallel RGB LCD and LED backlight
+U4,TPS61165DBVR,Package_TO_SOT_SMD:SOT-23-6,D395N930UV0 parallel RGB LCD and LED backlight
+L2,MWSA0503S-150MT,Inductor_SMD:L_Sunlord_MWSA0503S_5.4x5.2mm,D395N930UV0 parallel RGB LCD and LED backlight
+D2,RB160M-60TR,Diode_SMD:D_SOD-123F,D395N930UV0 parallel RGB LCD and LED backlight
+C18,4.7uF 10V X7R,Capacitor_SMD:C_0805_2012Metric,D395N930UV0 parallel RGB LCD and LED backlight
+C19,1uF 50V X7R,Capacitor_SMD:C_0805_2012Metric,D395N930UV0 parallel RGB LCD and LED backlight
+C20,220nF X7R,Capacitor_SMD:C_0805_2012Metric,D395N930UV0 parallel RGB LCD and LED backlight
+R19,10R 1%,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,D395N930UV0 parallel RGB LCD and LED backlight
+R20,100k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,D395N930UV0 parallel RGB LCD and LED backlight
+TP4,LED_A,TestPoint:TestPoint_Pad_D1.5mm,D395N930UV0 parallel RGB LCD and LED backlight
+U5,MAX98357AETE+,Package_DFN_QFN:TQFN-16-1EP_3x3mm_P0.5mm_EP1.6x1.6mm,I2S speaker
+R21,100k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,I2S speaker
+C21,100nF X7R,Capacitor_SMD:C_0805_2012Metric,I2S speaker
+C22,10uF 10V X7R,Capacitor_SMD:C_0805_2012Metric,I2S speaker
+J5,8 ohm speaker,Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical,I2S speaker
+H1,Mounting hole 3.2mm_M3,MountingHole:MountingHole_3.2mm_M3,Mounting
+H2,Mounting hole 3.2mm_M3,MountingHole:MountingHole_3.2mm_M3,Mounting
+H3,Mounting hole 3.2mm_M3,MountingHole:MountingHole_3.2mm_M3,Mounting
+H4,Mounting hole 3.2mm_M3,MountingHole:MountingHole_3.2mm_M3,Mounting
+J6,10k NTC probe,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,USB and battery
+R22,1M 1%,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,Power switch and 3.3 V
+R23,180k 1%,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,Power switch and 3.3 V
+R24,22R 1%,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,Native USB programming
+R25,22R 1%,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,Native USB programming
+SW1,SKRTLAE010 POWER,Button_Switch_SMD:SW_Push_1P1T-MP_NO_Horizontal_Alps_SKRTLAE010_R09,Pushbutton power latch and sense
+Q2,AO3400A,Package_TO_SOT_SMD:SOT-23,Pushbutton power latch and sense
+D3,"BAT54C,215",Package_TO_SOT_SMD:SOT-23,Pushbutton power latch and sense
+R26,10k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,Pushbutton power latch and sense
+R27,10k,Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder,Pushbutton power latch and sense

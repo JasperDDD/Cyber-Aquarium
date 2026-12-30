@@ -1,0 +1,94 @@
+# 固件编译、首次 USB-C 刷机与局域网 OTA
+
+适用主板为 R1.0 BAT2+，主控为 ESP32-S3-WROOM-1-N16R8，固件基线为 v1.4.8。以下命令均从仓库根目录执行。初次上电前先按 [装配指南](hardware-and-assembly.md) 核对 J2、J4、J5、J6 和 SW1。
+
+## 1. 编译环境与本地签名
+
+按乐鑫的 [ESP-IDF v5.5 安装指南](https://docs.espressif.com/projects/esp-idf/zh_CN/v5.5/esp32s3/get-started/index.html) 安装 esp32s3 工具链。建议使用 v5.5.x，构建依赖 CMake、Ninja 及 IDF Python 环境中的 `cryptography`、`pyserial`、`esptool`。示例生成器还需要系统 GCC 和 Python 3.10+。
+
+```bash
+# 替换为你的实际 ESP-IDF 源码目录，已导出 IDF_PATH 时跳过
+export IDF_PATH="$HOME/esp/esp-idf"
+./firmware/ota.sh keygen
+```
+
+[环境脚本](../firmware/idf-env.sh) 优先加载 `$IDF_PATH/export.sh`，也支持 `$CYBER_AQUARIUM_SDK/esp-idf-v5.5.6` 和配套的 `idf-tools/`、`host-tools/` 布局。
+
+| 本地文件 | 用途 |
+| --- | --- |
+| `firmware/.keys/signing.pem` | ECDSA P-256 私钥，权限 0600。离线备份，后续更新使用同一把私钥 |
+| `firmware/.keys/public.der` | 构建时嵌入应用的公钥，用于验证签名 |
+| `firmware/.keys/access.txt` | 权限 0600。首次启动后填写实际热点名和管理码，供命令行使用 |
+
+`keygen --ap` 和 `--code` 只填写本机访问文件。设备在首次启动时自行生成凭据。请勿在日常构建中使用 `--force`，换密钥后已刷设备无法验证新包，须重新通过 USB 写入绑定新公钥的固件。不要公开密钥目录、串口凭据或含个人媒体的刷机包。
+
+## 2. 构建和验签
+
+```bash
+python3 -B tools/make_demo_assets.py --out-dir dist/demo
+./firmware/ota.sh build --reef dist/demo/reef.rle --bgm dist/demo/bgm.qoa
+for f in dist/*.aq; do ./firmware/ota.sh verify "$f"; done
+```
+
+构建工具会检查引导程序在 `bootloader_init` 前调用 `bootloader_before_init` 拉高 GPIO1，核对 16 MiB 分区表、回滚配置和嵌入的公钥，再输出以下文件。
+
+- `tank-1.4.8-摘要.aq` 为应用包，对应两个 2 MiB OTA 槽。
+- `reef-1.4.8-摘要.aq` 和 `bgm-1.4.8-摘要.aq` 为独立的动画与配乐包。
+- `tank-1.4.8-usb-migration.zip` 包含首次刷机镜像、SHA-256 清单及独立的 `flash_usb.py`。ZIP 请只使用自己构建或来源可信的文件，`verify` 适用于签名的 `.aq` 包。
+
+不传 `--reef`、`--bgm` 时，构建工具会在 `firmware/apps/tank/main/duo/` 查找同名资源。缺省文件不存在时对应分区不会写入。首次刷空板建议同时提供两份资源，否则可能没有画面或配乐。已有正确分区的设备可通过网页补传资源。
+
+## 3. 首次 USB-C 刷机
+
+1. 使用带数据线的 USB-C 线连接电脑，只接一块待刷主板。按住 SW1 保持供电。若空板未进入下载模式，可在保持 SW1 的同时按住 SW3（BOOT），点按 SW2（RESET），随后松开 SW3。
+2. 运行下列命令。多个端口时可加 `--port` 指定对应的原生 USB 串口。
+   ```bash
+   ./firmware/ota.sh flash-usb dist/tank-1.4.8-usb-migration.zip
+   ```
+3. 持续按住 SW1 至写入、复位结束。等工具确认同一设备的 `HOLD=1` 和 `ready=1` 后松手。只显示写入完成时，还需要确认 GPIO1 保持和应用启动。日志超时先检查端口和供电，避免盲目重刷。
+
+USB 刷机清单跳过 `0x9000` 起的 NVS，按此布局重刷时保留 Wi-Fi 与本机访问凭据。解压 ZIP 后也可用带 esptool 的 Python 执行 `python3 flash_usb.py --port /dev/ttyACM0`，请替换为实际串口。独立脚本只负责镜像校验和写入，需自行观察启动日志。
+
+## 4. 首次配网
+
+1. 关闭占用串口的刷机程序。用 115200 波特率打开原生 USB 串口，发送大写 `LOCALINFO` 并回车。可在装有 pyserial 的环境里运行 `python3 -m serial.tools.miniterm /dev/ttyACM0 115200`，替换端口后再输入命令，按 Ctrl+] 退出。
+2. 返回字段依次为 `LOCALINFO 热点名 热点密码 管理码`。用 **16 位热点密码** 连接设备的 `Aquarium-XXXXXX` 热点，在浏览器打开 [http://192.168.4.1:8080/](http://192.168.4.1:8080/)。「连接局域网」只在鱼缸热点下可用，选择可信的 2.4 GHz 加密网络，保存后查看分配的局域网地址。
+3. 按实际串口返回值填写 `firmware/.keys/access.txt`。每行键名后保留一个半角空格。第二行填写 **20 位管理码**，请勿填入热点密码或家庭 Wi-Fi 密码。
+   ```text
+   鱼缸热点 Aquarium-XXXXXX
+   管理码 替换为串口返回的管理码
+   ```
+4. 若编辑器改变了文件权限，运行 `chmod 600 firmware/.keys/access.txt`。使用路由器分配的地址访问 `http://192.168.x.x:8080/`，也可在「静止对照」画面或串口日志中查看地址。
+
+**访问边界**。命令行工具用管理码登录并核对热点名。当前网页在直连子网内开放状态查询和控制，控制操作无需管理码。HTTP 传输不加密，OTA 写入还要通过签名、供电和就绪检查。请只在可信网络中使用，不要将 8080 端口映射至公网。
+
+## 5. SW1 和热点
+
+| 状态与操作 | 效果 |
+| --- | --- |
+| 关机后按住 SW1 上电 | 引导程序拉高 GPIO1，应用接管后松手 |
+| 运行中单击 | 熄屏休眠或渐亮唤醒 |
+| 亮屏双击 | 静音或恢复 |
+| 亮屏三击 | 切到下一首或开始随机播放 |
+| 亮屏四击 | 唤醒自身热点 |
+| 运行中长按满 2 秒并松手 | 亮屏时有蓄势浪峰提示，松手后执行关机流程并释放 GPIO1 |
+
+默认开启热点空闲休眠。鱼缸连上路由器且热点连续 3 分钟没有客户端时，自动关闭自身热点。失去局域网连接约 10 秒后会重新开启。网页也可设为始终开启。
+
+## 6. 局域网更新
+
+接稳 USB 供电，先熄屏，等待音频、画面输出停止和电池采样稳定。写入期间不要拔线或关机。`--stable-usb` 是操作者对供电的确认。以下示例以直连热点为例，走路由器时改用实际 IP。
+
+```bash
+ip=192.168.4.1
+./firmware/ota.sh status "$ip"
+```
+
+- **固件**。新版本必须高于设备当前版本。在 [CMakeLists.txt](../firmware/apps/tank/CMakeLists.txt) 的 `AQUARIUM_LOCAL_OTA` 分支递增 `PROJECT_VER` 后重新构建。将下方示例路径换成实际的单个文件名。
+  ```bash
+  pkg=dist/tank-1.4.9-实际摘要.aq
+  ./firmware/ota.sh verify "$pkg" && ./firmware/ota.sh upload "$ip" "$pkg" --stable-usb
+  ```
+  收到暂存回执后手动关机再开机，重新查询 `status`，核对版本、`ready`、`confirmed` 以及是否还存在 `pending`。暂存成功与新版本运行成功是两个阶段。
+- **动画或配乐**。可保持资源版本标签不变，更新后无需重启。网页选择对应的签名包，或参照 [配乐热更新命令](custom-bgm-and-assets.md) 上传。命令行会核对已加载资源的摘要。
+- **中断恢复**。工具按 32 KiB 检查点续传。网络恢复后如仍未确认，请先查状态，再重试同一包。遇到 `output_busy` 先熄屏并等待，遇到 `battery` 先检查电池与供电，遇到 `signature` 核实公钥和签名密钥。

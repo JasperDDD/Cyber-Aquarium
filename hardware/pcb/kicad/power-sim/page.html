@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>鱼缸板 · 电源仿真与实测</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f6;color:#142d39;font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif;--teal:#006e63;--mut:#506877;--line:#d8e2e7;--tnum:"SFMono-Regular",Consolas,"Liberation Mono",monospace}header{background:#112f3a;color:white;border-bottom:4px solid #41b7a5}main,.wide{max-width:1320px;margin:auto;padding:22px 26px}.top,.bar{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}.badge{color:#8ee1d3;font-weight:650;letter-spacing:1.5px;font-size:13px}h1{margin:5px 0;font-size:clamp(23px,3.6vw,32px);letter-spacing:.3px}h2,h3,p{margin:0}h2{font-size:20px;line-height:1.45}h3{font-size:16px}header p{color:#cae2e8;font-size:14px}a{color:#006d6a}header a{color:#e1f6f3;text-decoration:none;border-bottom:1px solid #6c959a}nav{display:flex;gap:22px;flex-wrap:wrap;font-size:14px}button,input,select{font:inherit;color:inherit}button,select{border:1px solid #c4d3db;padding:7px 13px;border-radius:8px;cursor:pointer;background:white;font-weight:590;line-height:1.45}button:hover,select:hover{border-color:#148477;color:#00695c}button.on,button.on:hover,.primary{background:var(--teal);color:white;border-color:var(--teal)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #edaa3e;outline-offset:1px}button:disabled{opacity:.6}button{touch-action:manipulation}section,.card,details{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 3px #153b4604;padding:20px 22px}section,details{margin-top:17px}.workspace{display:grid;grid-template-columns:285px 1fr;gap:16px}.workspace>.card{min-width:0}.controls{display:flex;flex-direction:column;gap:14px}.control label,.label{display:block;color:var(--mut);font-size:13px;font-weight:600;margin-bottom:5px}select{width:100%;height:43px}.control select{font-size:16px}.group{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.segments{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.segments button{padding:8px 2px;font-size:14px;font-family:var(--tnum)}.sm,small,summary+p{color:var(--mut);font-size:13px;line-height:1.65}.note{background:#edf7f5;border-radius:10px;padding:12px;color:#145c57;font-size:14px}.caution{padding:12px 15px;background:#fff3db;color:#754319;border-radius:9px;margin-bottom:16px;font-size:14px}.action{font-size:13px;padding:6px 10px}.controls footer{margin-top:auto}.controls footer .group{margin-top:10px}.chart{padding:17px 18px}.rail{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin:14px 0 10px}.tile{background:#f4f7fa;padding:9px 11px;border-radius:9px;min-width:0;border-top:3px solid var(--c)}.tile b,.tile small{display:block}.tile b{font-size:14px}.val{font:650 clamp(17px,1.8vw,23px)/1.4 var(--tnum);letter-spacing:-.6px;display:block}.tile em{font:500 12px/1 var(--tnum);margin-left:2px}.tile small{font-size:12px}.tbar{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.tbar button,.tabs button{font-size:13px;padding:5px 10px}.screen{background:#0d2733;color:white;border-radius:11px;padding:10px 11px 9px}.legend{display:flex;gap:13px;flex-wrap:wrap;padding:0 7px;font-size:13px}.legend label{cursor:pointer;display:flex;gap:4px;align-items:center}.legend input{accent-color:var(--c);margin:0}.screen canvas{width:100%;height:248px;display:block;touch-action:pan-y;cursor:crosshair}.scrub{display:flex;gap:14px;align-items:center;padding:0 8px}.scrub output{font:600 14px var(--tnum);white-space:nowrap}.scrub input{accent-color:#4ad4be;width:100%;min-width:40px}.screen small{color:#c3d5df}.chart .sm{margin-top:8px}.tn{font-family:var(--tnum);font-variant-numeric:tabular-nums}.sub{margin:7px 0 12px}.insight{margin-top:12px;background:#ebf4fa;color:#224f67;padding:10px 14px;border-radius:9px;font-size:14px}.split{display:grid;grid-template-columns:1.18fr 1fr;gap:18px}.split>*{min-width:0}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid #e3e9ed;padding:10px 9px}th{background:#f5f8fa;color:#47616f;font-size:13px}td{font:15px var(--tnum)}td:first-child,th:first-child{text-align:left;font-family:inherit;font-weight:640}.diff{color:#ad440d;font-weight:650}.sel{background:#e6f6f2}.ref{background:#fff7e5}.edit{padding:5px 6px;border:1px solid #bccdd6;border-radius:6px;width:86px;text-align:right;color:#144f76;background:#fbfdff}.edit:invalid{border-color:#bf480f}.matrix button{border:0;background:transparent;text-align:left;font-size:14px;padding:2px;color:#006e63}.matrix .sel button{font-weight:750}.matrix tbody tr:hover{background:#eef6fb}.matrix th:first-child,.matrix td:first-child{position:sticky;left:0;z-index:1;background-color:white}.matrix tr.sel td:first-child{background:#e6f6f2}.matrix tr.ref td:first-child{background:#fff7e5}.pic{width:100%;display:block;border:1px solid #dae3e9;border-radius:10px;cursor:zoom-in}dialog{max-width:98vw;padding:12px;border:none;border-radius:10px}dialog::backdrop{background:#03101caa}dialog img{display:block;max-width:min(94vw,1900px);margin-top:8px}summary{font-size:17px;font-weight:650;cursor:pointer}details li{margin:8px 0}details p{margin:10px 0}details code{overflow-wrap:anywhere}footer.end{color:var(--mut);padding:22px 0;line-height:1.8}.minor{color:var(--teal);font-weight:bold;font-size:13px}.live{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}.live span{font-size:13px}.live b{font-family:var(--tnum)}.footnote{border-top:1px solid #e3e9ed;padding-top:10px;margin-top:12px}
+@media(max-width:1050px){.workspace{grid-template-columns:1fr}.controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}.controls .note,.controls footer,.controls>.bar{grid-column:1/-1}.controls footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.controls footer .group{margin:0}.split{grid-template-columns:1fr}.pic{max-width:740px}.val{font-size:20px}}
+@media(max-width:680px){main,.wide{padding:14px 10px}.wide{padding:16px}.controls{display:flex;gap:11px}section,.card,details{padding:15px 12px;border-radius:12px}.rail{grid-template-columns:repeat(3,1fr)}.tile{padding:6px 8px}.tile small{font-size:11px}.screen canvas{height:219px}.legend{gap:8px;font-size:12px}.screen{padding:10px 4px}.bar{gap:8px}.scrub{gap:6px}.scrub output{font-size:12px}.scrub small{font-size:11px}.tbar button{padding:6px 8px}td,th{padding:8px 6px}.edit{width:70px}.val{font-size:18px}nav{gap:16px}h2{font-size:18px}.segments button{font-size:15px}.scroll table{font-size:13px}.scroll td{font-size:13px}.split table th{font-size:12px}.caution{margin-bottom:11px}.matrix button{font-size:13px}.matrix th:first-child,.matrix td:first-child{max-width:128px;white-space:normal}.group{gap:5px}.tabs button{padding:6px 9px}}
+@media print{header{color:black;background:white}header p{color:black}nav,button,dialog,.scrub{display:none}*{print-color-adjust:exact}.workspace,.split{display:block}section,.card,details{break-inside:avoid}.screen canvas{max-width:100%}.matrix td,.matrix th{font-size:10px;padding:5px}.matrix button{display:inline}.caution{background:none}}
+</style>
+<header><div class="wide top"><div><div class="badge">TANK　/　R1.0 BAT2+　 ·　ngspice 36</div><h1>鱼缸板电源仿真与实测</h1><p>USB-C 单独供电　·　无电池　·　J6 温感已接　·　无屏幕和喇叭</p></div>
+<nav><a href="#wave">时域波形</a><a href="#measure">实测对照</a><a href="#matrix">故障对比</a><a href="#verify">对板验证</a><a href="#model">模型说明</a></nav></div></header>
+<main><div class="caution"><strong>本板按下 SW1 后，F1 两端曾分别测到接近 0 V。</strong> 以下操作只切换离线仿真，不控制硬件。先不要接电池、短接 F1 或反复按键上电。</div>
+<div class="workspace" id="wave">
+<div class="controls card">
+<div class="bar"><h2>模拟条件</h2><button id="reset" class="action">复位参数</button></div>
+<div class="control"><label for="case">电路状态</label><select id="case"></select></div>
+<div class="control"><span class="label">3.3 V 等效负载　mA</span><div id="loads" class="segments"></div></div>
+<div class="control"><span class="label">线材与接触回路电阻　Ω</span><div id="leads" class="segments"></div></div>
+<div class="note" id="desc"></div>
+<footer><div class="sm">12 种状态 × 4 档负载 × 4 档线阻<br>来自 192 次瞬态计算。选择预设场景，或下载网表修改参数。</div>
+<div class="group"><button class="action" id="csv">波形 CSV</button><button class="action" id="cir">当前网表 .cir</button></div></footer>
+</div>
+<div class="card chart">
+<div class="bar"><h2>沿电源路径读数</h2><div class="tbar" id="zoom"></div></div>
+<div class="rail" id="rail"></div>
+<div class="screen"><div id="legend" class="legend"></div>
+<canvas id="scope" aria-label="各电源节点的电压和适配器电流曲线。可在下方拖动时间选择读数。"></canvas>
+<div class="scrub"><output id="time"></output><input aria-label="时刻" type="range" id="cursor" min="0" max="1500" step=".001" value="600"><small id="key" style="white-space:nowrap"></small></div>
+</div>
+<div class="bar sub"><div class="live"><span>电源电流 <b id="amps"></b></span><span>Q1 栅极 <b id="gate"></b></span><span>C5 <b id="vina"></b></span></div><div class="group"><button id="avg" class="action" aria-pressed="false">读数取前 100 ms 均值</button></div></div>
+<div class="sm">拖动白色游标或点按波形，勾选曲线可单独查看。100 ms 均值仅近似万用表的积分读数，不改变曲线。电流使用右轴。</div>
+<div class="insight" id="led"></div>
+</div></div>
+<section id="measure">
+<div class="bar"><h2>实板读数对照</h2><div class="group tabs" id="stage"></div></div>
+<p class="sm sub" id="measuretext"></p>
+<div class="split"><div><div class="scroll"><table id="meter"><thead><tr><th>测点</th><th>仿真均值</th><th>最小～最大</th><th>实测 V</th><th>差值 V</th></tr></thead><tbody id="measrows"></tbody></table></div>
+<div class="bar sub"><div class="group"><button class="action" id="restore">恢复本阶段记录</button><button class="action" id="clear">清空本阶段</button></div><button id="readout" class="action primary">导出对照 CSV</button></div><p id="stored" class="sm"></p>
+<div class="insight" id="guide"></div></div>
+<div><img class="pic" id="board" src="data:image/png;base64,__MAP__" alt="PCB 测点分布图，点按查看大图"><div class="sm sub">点图放大。USB-C 朝下，黑笔参考 TP2。F1 左端靠近 USB-C，右端靠近 C3。C3 和 C6 都取左端。图中 3.3 V 标注为设计电压。</div></div></div>
+<div class="sm footnote">原始记录是不同按键时刻的万用表读数，无法作为同一时刻的波形。约 0 V 用 0 表示，0～2 V 按范围比较。空白表示未测。断电时，USB 线到板上正、负通路各约 0.4 Ω，F1 约 0.7 Ω，L1 两端约 0.3 Ω，均含表笔与接触电阻。</div>
+</section>
+<section id="matrix"><div class="bar"><h2>同一负载下的故障对比</h2><button class="action" id="exportAll">导出本表</button></div>
+<p class="sm sub" id="mathelp"></p>
+<div class="scroll"><table class="matrix"><thead><tr><th>状态</th><th>电源端 V</th><th>F1 左 V</th><th>F1 右 V</th><th>C3 V</th><th>C6 V</th><th>TP3 V</th><th>电流 mA</th><th>F1 左范围 V</th></tr></thead><tbody id="mat"></tbody></table></div>
+<p class="sm sub">范围是当前统计窗口的最小值与最大值。电源端指线材之前的电源输出，电流含模拟电源泄放支路。不同故障可能产生近似均值，不能按数值接近程度直接判定哪颗芯片损坏。</p>
+</section>
+<section id="verify">
+<h2>这块板最值得验证的三个差异</h2>
+<p class="sm sub">下方示例采用 5 V、回路电阻 0.35 Ω 和 150 mA 等效负载。按钮可一键载入相应的模拟条件，不改写实测记录。</p>
+<div class="split">
+<div><h3>为什么要测线材前的电源端</h3>
+<p class="sub">按住 SW1 时，如果电源输出仍为 5 V，F1 左端却接近 0 V，优先检查线材、连接器、回流和表笔参考。如果两个位置同步跌落，应检查电源是否关断、重试，以及板上是否有异常取电。仅测 F1 两侧不足以区分。</p>
+<div class="group"><button data-demo="cut">输入路径断开</button><button data-demo="retry">电源保护重试</button></div></div>
+<div><h3>下游重载能否单独解释这次故障</h3>
+<p class="sub">在 U2 正常限流的假设下，对 C6 和 TP3 分别施加重载，32 组组合中按住阶段的 F1 左端最低仍约 4.46 V。C3 掉电后的残压会随泄漏而变化，接近 1 V 不能单独判定 U2 损坏。</p>
+<div class="group"><button data-demo="swload">C6 支路过载</button><button data-demo="outload">3.3 V 支路过载</button></div></div>
+</div>
+<div class="footnote"><h3>同样的负载，启动时间也会影响结果</h3>
+<p class="sub">把等效负载改为 300 mA。若从启动前就接入，模型中 TP3 约 2.68 V。按下 20 ms 后再加负载，约为 3.27 V。两者的 F1 左端都高于 4.8 V。这说明需要关注启动过程。真实 ESP32 负载随电压、时间与固件改变，不能据此推断实物的启动电流上限。</p>
+<div class="group"><button data-demo="base" data-ma="300">300 mA 直接加载</button><button data-demo="delay" data-ma="300">300 mA 延后加载</button></div></div>
+<div class="caution" style="margin:18px 0 0"><strong>实板验证条件</strong>　目前没有可调限流电源，先保留现有测量，勿接电池或继续带故障反复上电。有合适的限流供电与记录设备后，再用 USB 串联仪表监测线材前的电压和电流，板端 F1 左焊盘相对 TP2 测直流电压。两处应同步记录，普通表可能漏掉短脉冲。遇到压降、限流或发热立即断电。不要把电流档跨接在电源两端。</div>
+</section>
+<details id="model"><summary>计算方法、主要假设与使用限制</summary>
+<ul><li>基于本版 KiCad 原理图、PCB 焊盘、BOM 核对的 110 个引脚，采用 ngspice 的电源路径行为模型。R22 为 1 MΩ，R23 为 180 kΩ，标称输出 0.5 × (1 + 1000 / 180) ≈ 3.278 V。</li>
+<li>USB 已插入并处于空闲状态。100 ms 按下 SW1，1100 ms 松开，模拟至 1500 ms。线阻含正负回路。5 V 电源内部串联约 0.025 Ω，示例钳位 1.5 A，F1 取 0.20 Ω。通路电阻没有使用未扣表笔电阻的万用表读数。</li>
+<li>U2 近似线性稳压与限流，USB500 典型 475 mA，VIN-DPM 采用 4.35～4.50 V 的软过渡。未模拟无电池探测电流、充电状态机、完整重启时序及热保护。C3 的断电残压对泄漏假设敏感。</li>
+<li>U3 按平均功率转换，假定 90% 效率、1.50～1.80 V 欠压过渡区和输出相关电流上限。未逐周期求解 2.4 MHz 开关，无法预测 L1 波形、纹波、环路稳定性或芯片损坏。负载用 3.3 V 下的等效电阻表示，不代表 ESP32 实测电流。U5 假定为静态小负载，U4 背光未启用。</li>
+<li>“输入路径断开”与“U2 之前异常取电”是主动注入的假设。“电源保护重试”按模型电流触发。使用示例电流门限、延迟与重试周期，不代表实际充电器规格。D1 只提示供电恢复机会，不生成虚构的 CHG 灯光波形。</li>
+<li>参数选择调用预先运行的仿真，未做跨工况插值。波形导出保留转折点，压缩误差目标不高于约 2 mV / 1 mA。汇总数据使用完整自适应步长，按时间加权。</li></ul>
+<p>可查阅 <a href="https://www.ti.com/lit/ds/symlink/bq24074.pdf" target="_blank" rel="noopener">BQ24074 规格书</a> 表 7-2、8.5 节和表 9-2，以及 <a href="https://www.ti.com/lit/ds/symlink/tps63020.pdf" target="_blank" rel="noopener">TPS63020 规格书</a> 第 6、7、8 节。其余说明和可复现脚本随工程包提供。</p></details>
+<footer class="end sm">TANK R1.0 BAT2+　·　离线仿真　·　数据保存在此浏览器或导出到本地</footer></main>
+<dialog id="photo"><button id="close" class="primary">关闭大图</button><img alt="鱼缸板测点放大图"></dialog>
+<script>
+const D=__DATA__,net=__NET__;
+</script><script>
+__JS__
+</script></html>
