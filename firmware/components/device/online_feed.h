@@ -16,6 +16,8 @@ typedef struct {
 bool ota_trusted(const uint8_t *data, size_t n, const uint8_t *signature, size_t len);
 bool ota_digest(const void *data, size_t n, uint8_t hash[32]);
 void online_hex(char *out, const uint8_t *data, size_t n);
+// Only schedules a fresh check. A failed installation never reuses consent.
+unsigned online_recheck_seconds(const char *error, unsigned *failures);
 bool online_newer(const char *next, const char *current);
 const char *online_validate_app(const uint8_t *header, size_t n, const uint8_t *target);
 const char *online_select(const char *json, size_t n, const uint8_t *target, OnlineOffer *out);

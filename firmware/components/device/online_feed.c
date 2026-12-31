@@ -5,6 +5,22 @@
 #include <stdio.h>
 #include <string.h>
 
+unsigned online_recheck_seconds(const char *error, unsigned *failures) {
+    static const char *const transient[] = {
+        "offline", "clock", "clock_init", "clock_invalid", "dns", "network",
+        "timeout", "tls", "headers", "service", "interrupted"
+    };
+    static const unsigned delays[] = {60, 300, 900, 3600};
+    for (size_t i = 0; error && i < sizeof(transient)/sizeof(transient[0]); ++i) {
+        if (!strcmp(error, transient[i])) {
+            if (*failures < sizeof(delays)/sizeof(delays[0])) ++*failures;
+            return delays[*failures - 1];
+        }
+    }
+    *failures = 0;
+    return 6 * 3600;
+}
+
 static const char hex[] = "0123456789abcdef";
 void online_hex(char *out, const uint8_t *data, size_t n) {
     for (size_t i = 0; i < n; i++) {

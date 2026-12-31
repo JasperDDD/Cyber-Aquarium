@@ -1017,7 +1017,16 @@ const errors={
  output_failed:'设备未完成输出，请检查状态。',
  command:'无法识别这项操作。',
  offline:'请先为鱼缸配置可访问互联网的 Wi-Fi。',
- clock:'网络校时未成功，请检查路由器或稍后重试。',
+ clock:'多个时间源均未完成校时，请检查 DNS 和路由器的 UDP 123 出站访问。',
+ clock_init:'校时服务启动失败，请稍后重试。',
+ clock_invalid:'网络时间无效，已停止连接更新源。',
+ dns:'无法解析更新域名，请检查路由器 DNS。',
+ timeout:'连接更新服务超时，请稍后重试。',
+ tls:'HTTPS 握手失败，请检查网络稳定性。',
+ certificate:'证书校验失败，请核对网络时间和更新源。',
+ headers:'未收到完整的 HTTP 响应头。',
+ service:'更新服务暂时不可用或请求受限。',
+ response:'响应或跳转地址不符合预期，已停止下载。',
  network:'无法安全连接更新源，请检查网络后重试。',
  unpublished:'更新源尚未发布清单，可继续使用本地升级。',
  missing:'未找到对应版本的发布文件。',
@@ -1714,16 +1723,19 @@ function showRemote(a){
  if(!r)return;
  const install=r.state==='installing', available=r.state==='available'&&!a.pending;
  const pct=r.size?Math.min(100,Math.floor((r.received||0)*100/r.size)):0;
+ const stage={clock:'网络校时',feed:'版本清单',release:'GitHub 下载',cdn:'附件下载'}[r.stage];
+ const retry=r.automatic&&Number.isInteger(r.retry_in)?(r.retry_in>0?' · '+(r.retry_in>=60?Math.ceil(r.retry_in/60)+' 分钟':r.retry_in+' 秒')+'后再检查':' · 等待检查条件就绪'):'';
+ const reason=(stage?stage+' · ':'')+(errors[r.error]||'更新失败，请重新检查。');
  const label={
   idle:r.automatic?'等待自动检查，发现新版后由你确认安装。':'自动检查已关闭，仍可手动检查。',
-  checking:'正在检查并验证签名清单…',
+  checking:r.stage==='clock'?'正在校时，必要时会自动切换时间源…':'正在检查并验证签名清单…',
   available:(r.targeted?'本机专用':'通用固件')+' · v'+r.version+' · '+mib(r.size),
   current:'当前版本已是最新可用版本。',
   unassigned:'这次发布没有适用于本机的固件。',
-  installing:pct===100?'正在校验固件，请勿断电…':'正在下载并写入 '+pct+'%，请勿断电。',
+  installing:r.stage==='clock'?'正在进行网络校时…':r.stage==='feed'?'正在重新核对版本清单…':pct===100?'正在校验固件，请勿断电…':'正在下载并写入 '+pct+'%，请勿断电。',
   staged:'已验证并暂存。长按 SW1 关机，重新开机后确认版本。',
   disabled:errors.memory,
-  error:errors[r.error]||'更新失败，请重新检查。'
+  error:reason+(r.http_status>=400?' (HTTP '+r.http_status+')':'')+retry
  };
  $('onlineVersion').textContent='当前 v'+a.version+' · GitHub Releases';
  $('onlineID').textContent=r.device_id||'不可用';

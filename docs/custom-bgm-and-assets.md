@@ -63,7 +63,7 @@ AQB1 使用 16 字节容器头，每首另有 16 字节目录项。每 20 个采
 ```bash
 set -o pipefail
 ip=192.168.4.1  # 直连热点，走路由器时改用实际地址
-pkg=$(./firmware/ota.sh pack-bgm --src dist/custom.qoa --version 1.6.1 | tail -n 1) &&
+pkg=$(./firmware/ota.sh pack-bgm --src dist/custom.qoa --version 1.6.3 | tail -n 1) &&
 ./firmware/ota.sh verify "$pkg" &&
 ./firmware/ota.sh upload "$ip" "$pkg" --stable-usb
 ```

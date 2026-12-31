@@ -32,6 +32,18 @@ int main(int argc, char **argv) {
     size_t n = fread(buf, 1, sizeof(buf), fp);
     fclose(fp);
     assert(n > 0 && n <= FEED_LIMIT);
+    unsigned failures = 0;
+    assert(online_recheck_seconds("clock", &failures) == 60);
+    assert(online_recheck_seconds("network", &failures) == 300);
+    assert(online_recheck_seconds("timeout", &failures) == 900);
+    for (int i = 0; i < 200; ++i)
+        assert(online_recheck_seconds("dns", &failures) == 3600 && failures == 4);
+    assert(online_recheck_seconds(NULL, &failures) == 21600 && failures == 0);
+    assert(online_recheck_seconds("headers", &failures) == 60);
+    assert(online_recheck_seconds("signature", &failures) == 21600 && failures == 0);
+    assert(online_recheck_seconds("certificate", &failures) == 21600);
+    assert(online_recheck_seconds("unpublished", &failures) == 21600);
+    assert(online_recheck_seconds("interrupted", &failures) == 60);
     assert(online_newer("1.10.0", "1.9.99"));
     assert(!online_newer("1.2.3", "1.2.3"));
     assert(!online_newer("2.00.0", "1.2.3"));
@@ -67,6 +79,6 @@ int main(int argc, char **argv) {
         for (size_t i = 0; i < n; ++i) assert(online_select(buf, i, target, &offer));
     }
     EVP_PKEY_free(key);
-    puts("PASS C feed policy, signature, targeting, version, HTTPS redirect and Range");
+    puts("PASS C feed policy, bounded retry, signature, targeting, version, HTTPS redirect and Range");
     return 0;
 }

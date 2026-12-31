@@ -40,14 +40,14 @@ bash firmware/tests/host/run.sh
 
 ### 2. 准备密钥、示例资源与刷机包
 
-> **已用 v1.5.0 或 v1.6.0 共享分区的鱼缸**可用原密钥签名，通过局域网安装 v1.6.1 通用固件。仍使用旧独立资源分区的鱼缸需通过 USB 迁移。先备份密钥和资源。已有旧版 USB 包可按[迁移步骤](docs/flashing-and-ota.md#2-构建和验签)复用其中的动画与配乐。下方示例适用于首次搭建，刷入会替换原资源。
+> **已用 v1.5.0 及以上共享分区的鱼缸**可用原密钥签名，通过局域网安装 v1.6.3 通用固件。仍使用旧独立资源分区的鱼缸需通过 USB 迁移。先备份密钥和资源。已有旧版 USB 包可按[迁移步骤](docs/flashing-and-ota.md#2-构建和验签)复用其中的动画与配乐。下方示例适用于首次搭建，刷入会替换原资源。
 
 ```bash
 ./firmware/ota.sh keygen
 python3 -B tools/make_demo_assets.py --out-dir dist/demo
 ./firmware/ota.sh build --reef dist/demo/reef.rle --bgm dist/demo/bgm.qoa
 for f in dist/*.aq; do ./firmware/ota.sh verify "$f"; done
-./firmware/ota.sh verify-usb dist/tank-1.6.1-usb-migration.zip
+./firmware/ota.sh verify-usb dist/tank-1.6.3-usb-migration.zip
 ```
 
 保管好 `firmware/.keys/`，不要分享或覆盖私钥。构建会在 `dist/` 下生成固件、动画、配乐三个签名包和首次 USB 刷机 ZIP。只有提供相应的资源文件，刷机包才包含对应的画面和配乐。
@@ -57,7 +57,7 @@ for f in dist/*.aq; do ./firmware/ota.sh verify "$f"; done
 按 [装配指南](docs/hardware-and-assembly.md) 核对电源及排线，连接 USB-C 数据线，持续按住 SW1，执行以下命令。
 
 ```bash
-./firmware/ota.sh flash-usb dist/tank-1.6.1-usb-migration.zip
+./firmware/ota.sh flash-usb dist/tank-1.6.3-usb-migration.zip
 ```
 
 收到 `HOLD=1` 和 `ready=1` 后松手。用密码 **`88888888`** 连接鱼缸的 `Aquarium-XXXXXX` 热点，访问 [鱼缸控制台](http://192.168.4.1:8080/)，按 [首次配网说明](docs/flashing-and-ota.md) 配置可信的 2.4 GHz 网络和本地访问文件。命令行需要的 20 位管理码通过 USB 串口发送 `LOCALINFO` 获取。热点密码公开，附近连入热点的设备也可以操作网页，请只在可信环境中使用。
@@ -69,7 +69,7 @@ for f in dist/*.aq; do ./firmware/ota.sh verify "$f"; done
 ```bash
 set -o pipefail
 python3 -B tools/encode_bgm_qoa.py ./my_music dist/custom.qoa &&
-pkg=$(./firmware/ota.sh pack-bgm --src dist/custom.qoa --version 1.6.1 | tail -n 1) &&
+pkg=$(./firmware/ota.sh pack-bgm --src dist/custom.qoa --version 1.6.3 | tail -n 1) &&
 ./firmware/ota.sh verify "$pkg" && ./firmware/ota.sh upload 192.168.4.1 "$pkg" --stable-usb
 ```
 

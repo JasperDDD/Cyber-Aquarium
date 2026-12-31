@@ -9,3 +9,5 @@ CONFIG_LCD_RGB_RESTART_IN_VSYNC=y
 CONFIG_LCD_RGB_ISR_IRAM_SAFE=y
 # Bound PHY setup power before the runtime Wi-Fi limit (7 dBm) takes effect.
 CONFIG_ESP_PHY_MAX_WIFI_TX_POWER=10
+# Give lwIP enough slots for the two regional clocks and the global fallback.
+CONFIG_LWIP_SNTP_MAX_SERVERS=3
