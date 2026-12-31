@@ -26,8 +26,8 @@ static char ssid[24];
 static struct { char legacy_ap[17], admin[21]; } access_code;
 static wifi_config_t ap_wifi_cfg;
 static nvs_handle_t store;
-static atomic_bool configured, online, scanning, ap_active = true, ap_wake_req;
-static atomic_uint retry_at, reason, ap_touch_at, offline_at;
+static atomic_bool configured, online, scanning, ap_active = true, ap_wake_req, sta_forget_req;
+static atomic_uint retry_at, reason, ap_touch_at, offline_at, sta_forget_at;
 // HTTP handlers run sequentially on the server task. Keep the phone session
 // alive while the development machine uploads or checks the new image.
 typedef struct {
@@ -159,6 +159,17 @@ bool local_connected(void) {
 
 void local_poll(void) {
     const uint32_t now = millis();
+    if (sta_forget_req && !device_maintenance() && delta(now, sta_forget_at) >= 0) {
+        sta_forget_req = false;
+        configured = false;
+        online = false;
+        reason = 0;
+        offline_at = now;
+        esp_wifi_disconnect();
+        wifi_config_t empty = {0};
+        esp_wifi_set_config(WIFI_IF_STA, &empty);
+        ESP_LOGI(TAG, "Cleared saved Wi-Fi station; AP %s ready for provisioning", ssid);
+    }
     if (configured && !online && !scanning && !device_maintenance() &&
         delta(now, retry_at) >= 0) {
         retry_at = now + 25000;
@@ -554,6 +565,7 @@ static esp_err_t join(httpd_req_t *r) {
     cJSON_Delete(obj);
     mbedtls_platform_zeroize(buf, sizeof(buf));
     if (!ok) return reply(r, "400 Bad Request", "{\"error\":\"wifi\"}");
+    sta_forget_req = false;
     configured = false;
     online = false;
     esp_wifi_disconnect();
@@ -563,6 +575,36 @@ static esp_err_t join(httpd_req_t *r) {
     mbedtls_platform_zeroize(&sta, sizeof(sta));
     return ok ? reply(r, "202 Accepted", "{\"connecting\":true}") :
                 reply(r, "503 Unavailable", "{\"error\":\"connect\"}");
+}
+
+static esp_err_t forget(httpd_req_t *r) {
+    if (!device_is_ready() || device_maintenance() || device_stopping() || scanning)
+        return reply(r, "409 Conflict", "{\"error\":\"busy\"}");
+    esp_err_t err = nvs_erase_key(store, "station");
+    if (err != ESP_OK && err != ESP_ERR_NVS_NOT_FOUND)
+        return reply(r, "503 Unavailable", "{\"error\":\"wifi\"}");
+    if (err == ESP_OK && nvs_commit(store) != ESP_OK)
+        return reply(r, "503 Unavailable", "{\"error\":\"wifi\"}");
+    const uint32_t now = millis();
+    configured = false;
+    reason = 0;
+    offline_at = now;
+    ap_touch_at = now;
+    ap_wake_req = false;
+    if (!ap_active) {
+        if (esp_wifi_set_mode(WIFI_MODE_APSTA) == ESP_OK) {
+            esp_wifi_set_config(WIFI_IF_AP, &ap_wifi_cfg);
+            ap_active = true;
+            ESP_LOGI(TAG, "AP %s woke up for Wi-Fi reset", ssid);
+        } else {
+            ap_wake_req = true;
+        }
+    }
+    sta_forget_at = now + 350;
+    sta_forget_req = true;
+    char out[96];
+    snprintf(out, sizeof(out), "{\"cleared\":true,\"ap\":\"%s\"}", ssid);
+    return reply(r, "200 OK", out);
 }
 
 // Exact decimal body, no trailing bytes, sign, whitespace or overflow.
@@ -689,6 +731,7 @@ static esp_err_t request(httpd_req_t *r) {
     if (!strcmp(r->uri, "/api/logout")) {
         return reply(r, "200 OK", "{}");
     }
+    if (!strcmp(r->uri, "/api/forget")) return forget(r);
     bool remote = !strcmp(r->uri, "/api/online");
     if (remote || !strcmp(r->uri, "/api/ota")) {
         char action[16], ack[12], file[17] = {0};
@@ -733,7 +776,7 @@ static esp_err_t request(httpd_req_t *r) {
 
 bool local_start(void) {
     static const char *urls[] = {"/", "/api/status", "/api/login", "/api/logout", "/api/scan",
-                                 "/api/join", "/api/ota", "/api/control", "/api/online"};
+                                 "/api/join", "/api/forget", "/api/ota", "/api/control", "/api/online"};
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.max_uri_handlers = sizeof(urls)/sizeof(urls[0]);
     cfg.server_port = PORT;

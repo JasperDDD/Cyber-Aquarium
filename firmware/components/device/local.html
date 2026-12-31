@@ -129,7 +129,22 @@ main{max-width:1180px;margin:0 auto;padding:14px clamp(14px,2.4vw,28px) 40px}
 }
 .banner.danger{border-left-color:var(--danger)}
 .banner.info{border-left-color:var(--ice)}
+.banner.ok{border-left-color:var(--ok);background:linear-gradient(90deg,var(--ok-soft),var(--white) 55%)}
 .banner b{font-weight:620;margin-right:6px}
+.lan-guide{
+  padding:16px 18px;border-radius:var(--radius);background:var(--white);
+  box-shadow:var(--shadow-card);border:1px solid rgba(0,113,227,.2);
+}
+.lan-guide-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.lan-guide-title{display:flex;align-items:center;gap:10px;min-width:0}
+.lan-guide-title b{display:block;font-size:15px;font-weight:650;letter-spacing:-.015em}
+.lan-guide-title small{display:block;font-size:12.5px;color:var(--sub);margin-top:1px}
+.lan-guide-title small.err{color:var(--danger);font-weight:560}
+.lan-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.lan-step{display:flex;align-items:flex-start;gap:9px;padding:10px 12px;border-radius:12px;background:var(--bg);font-size:12.5px;line-height:1.45;color:var(--sub)}
+.lan-step i{flex-shrink:0;width:20px;height:20px;border-radius:999px;background:var(--ice);color:#fff;font:650 11.5px/20px var(--font);font-style:normal;text-align:center;margin-top:1px}
+.lan-step b{display:block;color:var(--ink);font-size:13px;font-weight:620;margin-bottom:1px}
+.lan-guide-foot{margin-top:10px;font-size:12px;color:var(--muted)}
 .banner-act{
   min-height:30px;padding:0 12px;font-size:12.5px;background:var(--bg);color:var(--ink);
 }
@@ -437,6 +452,9 @@ output:empty{display:none}
 .online-row input{vertical-align:middle;width:16px;height:16px;accent-color:var(--ice);margin:0 5px 2px 0}
 #onlineID{font:500 12px var(--mono);user-select:all;overflow-wrap:anywhere}
 #onlineCard .prog-wrap{margin-bottom:4px}
+.forget-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.forget-row small{font-size:12px;color:var(--sub);flex:1 1 200px}
+.forget-row button{min-height:34px;font-size:12.5px}
 /* Floating Toast */
 .toast{
   position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0));
@@ -461,8 +479,12 @@ footer{
   .kpi:nth-child(3)::before{display:none}
   .kpi:nth-child(n+3){border-top:1px solid var(--line)}
   .cols,.cols-eq{grid-template-columns:1fr}
+  #paneSystem.ap-first .cols-eq{display:flex;flex-direction:column-reverse}
+  #paneSystem.ap-first .cols-eq>.stack:last-child{flex-direction:column-reverse}
 }
 @media(max-width:720px){
+  .lan-steps{grid-template-columns:1fr}
+  .lan-guide{padding:14px 15px;border-radius:18px}
   .topbar-in{
     height:auto;padding:10px 14px;grid-template-columns:1fr auto;gap:8px 10px;
   }
@@ -537,6 +559,8 @@ footer{
   input[type=range]::-moz-range-track{background:linear-gradient(to right,var(--ice) 0%,var(--ice) var(--p,0%),rgba(255,255,255,.18) var(--p,0%),rgba(255,255,255,.18) 100%)}
   input[type=range]::-webkit-slider-thumb{background:#f5f5f7;border-color:rgba(0,0,0,.25)}
   .dropzone{border-color:rgba(255,255,255,.2)}
+  .lan-guide{border-color:rgba(10,132,255,.32)}
+  .lan-step{background:#242426}
   .toast{background:rgba(44,44,46,.95);color:#f5f5f7}
 }
 </style>
@@ -567,9 +591,23 @@ footer{
 
 <main>
  <div class="alerts" id="alerts">
-  <div class="banner info" id="apGuideBanner" hidden>
-   <div><b>首次配网提示</b><span>当前正通过鱼缸自身热点直连，尚未连接路由器 Wi-Fi。</span></div>
-   <button type="button" class="banner-act" data-jump="system">前往配置 Wi-Fi</button>
+  <section class="lan-guide" id="lanGuideCard" hidden aria-label="连接局域网指引">
+   <div class="lan-guide-head">
+    <div class="lan-guide-title">
+     <span class="icon-box accent"><svg viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/></svg></span>
+     <div><b>未连接局域网 · 3 步完成配网</b><small id="lanGuideSub">连上家里 Wi-Fi 后，不用反复切换热点就能随时控制和在线升级。</small></div>
+    </div>
+    <button type="button" class="btn-primary" id="goWifiBtn">去配置 Wi-Fi</button>
+   </div>
+   <div class="lan-steps">
+    <div class="lan-step"><i>1</i><div><b>选 2.4 GHz Wi-Fi</b>点「去配置 Wi-Fi」，选家里网络并输入密码保存。</div></div>
+    <div class="lan-step"><i>2</i><div><b>记下局域网地址</b>连上后页面会出现 <code>192.168.x.x:8080</code>（也可切「静止对照」看屏幕）。</div></div>
+    <div class="lan-step"><i>3</i><div><b>切回日常 Wi-Fi</b>手机或电脑切回家里 Wi-Fi，打开新地址即可使用。</div></div>
+   </div>
+   <div class="lan-guide-foot">配网前可直接用下方按钮控灯、调亮度或播配乐；未连路由器时鱼缸热点会保持开启。</div>
+  </section>
+  <div class="banner ok" id="lanReadyBanner" hidden>
+   <div><b>已连上局域网</b><span>请把手机/电脑切回 <b id="lanReadySsid" style="margin:0 2px"></b>，打开 <a id="lanReadyLink" href="#"></a> 即可日常控制。</span></div>
   </div>
   <div class="banner" id="pendingBanner" hidden>
    <div><b>待重启生效</b><span id="pending"></span></div>
@@ -927,6 +965,10 @@ footer{
      </div>
      <output id="lan" style="margin-top:0"></output>
      <div class="inline-note" id="lanOnlyNote" hidden style="margin:12px 0 0">当前正通过局域网访问。出于安全限制，修改路由器 Wi-Fi 需先连接鱼缸自身热点（<code>192.168.4.1:8080</code>）。</div>
+     <div class="forget-row" id="forgetWrap" hidden>
+      <small>更换路由器或重新测试配网时，可清除已保存的 Wi-Fi 并唤醒热点。</small>
+      <button type="button" class="btn-warn" id="forgetWifi">清除 Wi-Fi 配置</button>
+     </div>
     </section>
 
     <section class="card" id="wifi" hidden>
@@ -1059,8 +1101,37 @@ function switchTab(name){
   if(btn)btn.setAttribute('aria-selected',String(k===name));
  }
  if(name==='diag')drawChart();
- if($('apGuideBanner'))$('apGuideBanner').hidden=!(state.via_ap&&!state.configured&&name!=='system');
+ updateLanGuide();
 }
+function updateLanGuide(){
+ const joined=!!(state.ip&&state.ip!=='0.0.0.0');
+ const loaded=!!state.ap;
+ const showSetup=loaded&&!joined&&activeTab!=='system';
+ $('lanGuideCard').hidden=!showSetup;
+ $('lanReadyBanner').hidden=!(loaded&&state.via_ap&&joined);
+ $('paneSystem').classList.toggle('ap-first',loaded&&state.via_ap&&!joined);
+ if(showSetup){
+  const failed=state.configured&&state.reason;
+  const sub=$('lanGuideSub');
+  sub.classList.toggle('err',!!failed);
+  sub.textContent=failed
+   ?'暂未连上路由器（错误码 '+state.reason+'），请核对 2.4 GHz Wi-Fi 密码后重新配置。'
+   :state.configured
+    ?'正在尝试连接已保存的路由器 Wi-Fi，若长时间未连上可点击右侧重新配置。'
+    :'连上家里 Wi-Fi 后，不用反复切换热点就能随时控制和在线升级。';
+  $('goWifiBtn').textContent=state.via_ap?'去配置 Wi-Fi':'查看网络状态';
+ }
+ if(loaded&&state.via_ap&&joined){
+  const url='http://'+state.ip+':8080/';
+  $('lanReadyLink').textContent=$('lanReadyLink').href=url;
+  $('lanReadySsid').textContent=state.ssid||'家里 Wi-Fi';
+ }
+}
+$('goWifiBtn').onclick=()=>{
+ switchTab('system');
+ const target=!$('wifi').hidden?$('wifi'):$('paneSystem');
+ requestAnimationFrame(()=>target.scrollIntoView({behavior:'smooth',block:'start'}));
+};
 document.querySelectorAll('.nav-pills button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 document.querySelectorAll('[data-jump]').forEach(el=>el.onclick=()=>switchTab(el.dataset.jump));
 
@@ -1221,6 +1292,7 @@ function enable(){
 
  const uploadBlocked=busy||controlling||!state.ready||installing||(selectedRole===1&&!!state.pending);
  $('upload').disabled=uploadBlocked||state.battery?.ota_blocked||!valid||!$('power').checked;
+ $('forgetWifi').disabled=blocked;
  const m=state.outputs;
  $('outputs').hidden=!m;
  $('otaBusyBox').hidden=!(m&&(m.backlight||m.audio_active));
@@ -1554,7 +1626,7 @@ function show(a,isPoll=true){
  ]);
 
  // Alerts
- $('apGuideBanner').hidden=!(a.via_ap&&!a.configured&&activeTab!=='system');
+ updateLanGuide();
  $('pendingBanner').hidden=!a.pending;
  if(a.pending)$('pending').textContent='已校验 v'+a.pending+(a.pending_build?'（'+a.pending_build+'）':'')+'，请长按 SW1 约 2–3 秒松手关机后重新开机生效。';
  $('reefBanner').hidden=!(m&&m.reef_ready===false);
@@ -1562,6 +1634,7 @@ function show(a,isPoll=true){
  // Wi-Fi & LAN
  $('wifi').hidden=!a.via_ap;
  $('lanOnlyNote').hidden=!!a.via_ap;
+ $('forgetWrap').hidden=!a.configured;
  $('address').hidden=!joined;
  $('addressEmpty').hidden=joined;
  if(joined){$('address').textContent=$('address').href='http://'+a.ip+':8080/'}
@@ -1605,6 +1678,30 @@ $('join').onsubmit=async e=>{
   toast('Wi-Fi 配置已保存，正在连接…');
  }catch(e){say('connection',e.message,true);toast(e.message,true)}
  finally{$('pwd').value='';busy=false;enable()}
+};
+$('forgetWifi').onclick=async()=>{
+ if(busy||controlling||!state.configured)return;
+ const apName=state.ap||'设备热点';
+ if(!confirm('确定清除已保存的路由器 Wi-Fi 吗？\n\n设备将断开当前局域网并立即唤醒热点 '+apName+'（192.168.4.1:8080）供重新配网，管理码与显示设置会保留。'))return;
+ busy=true;enable();
+ try{
+  const reply=await api('forget','');
+  if(!reply.cleared)throw Error('设备未确认清除 Wi-Fi');
+  if(state.via_ap){
+   await sleep(450);
+   await refresh();
+   say('lan','已清除 Wi-Fi 配置，可在下方重新扫描并配网。','ok');
+   toast('已清除 Wi-Fi 配置，可直接重新配网');
+  }else{
+   const msg='已清除 Wi-Fi 配置并唤醒热点 '+(reply.ap||apName)+'（密码 88888888），请连接该热点打开 http://192.168.4.1:8080/ 重新配网。';
+   say('lan',msg,'ok');
+   toast('已清除 Wi-Fi 配置，请连接 '+apName+' 重新配网');
+   state.configured=false;
+   $('forgetWrap').hidden=true;
+  }
+ }catch(e){
+  say('lan',e.message,true);toast(e.message,true);
+ }finally{busy=false;enable()}
 };
 
 /* ==================== SIGNED LOCAL OTA ==================== */
@@ -1762,7 +1859,7 @@ function transfer(f,head,offset){
 $('ota').onsubmit=async e=>{
  e.preventDefault();if($('upload').disabled)return;
  const f=$('file').files[0];busy=true;enable();
- for(const id of ['file','power','scan'])$(id).disabled=true;
+ for(const id of ['file','power','scan','forgetWifi'])$(id).disabled=true;
  $('join').querySelector('button').disabled=true;
  try{
   const h=new Uint8Array(await f.slice(0,81).arrayBuffer()),head=81+h[80],role=h[4];
@@ -1800,7 +1897,7 @@ $('ota').onsubmit=async e=>{
   const m=err.message;
   say('result',m,true);toast(m,true);
  }finally{
-  for(const id of ['file','power','scan'])$(id).disabled=false;
+  for(const id of ['file','power','scan','forgetWifi'])$(id).disabled=false;
   $('join').querySelector('button').disabled=false;
   busy=false;$('power').checked=false;enable();refresh().catch(offline);
  }
