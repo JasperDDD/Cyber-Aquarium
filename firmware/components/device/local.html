@@ -1,257 +1,1028 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b3e46"><title>鱼缸 · 本地管理</title>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>赛博鱼缸 · 本地控制台</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#edf4f1;color:#14383d;font:15px/1.6 system-ui,sans-serif}main{width:min(92%,750px);margin:5vh auto}header,section{border-radius:22px;margin:15px 0;padding:clamp(20px,4vw,32px)}header{color:white;background:linear-gradient(125deg,#092f3b,#106462);position:relative;overflow:hidden}header svg{position:absolute;right:2%;top:3%;width:38%;height:94%}header div{position:relative}header small{color:#97ead5;font-weight:600;letter-spacing:2px}h1{margin:8px 0;font-size:29px}h2{font-size:19px;margin:0}p{margin:6px 0 16px;color:#4d696c}section{background:white;box-shadow:0 5px 22px #1b575909}input,select,button{border:1px solid #c4d9d3;border-radius:11px;background:#fff;padding:12px;font:inherit;color:inherit;min-width:0}input,select{display:block;margin:6px 0 15px;width:100%;font-size:16px}input:focus,select:focus{outline:2px solid #12aa91}button{cursor:pointer;font-weight:600;min-height:44px}button.primary{background:#086b61;border:none;color:white;width:100%}button:disabled{opacity:.5;cursor:default}.row{display:flex;align-items:center;justify-content:space-between;gap:8px}.row button{padding:6px 14px}.row label{flex:1}a{color:#046f62;overflow-wrap:anywhere}b{font-weight:600}.tag{border-radius:20px;color:#106351;background:#def4e9;padding:5px 11px;font-size:13px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:16px 0}.grid span{color:#607b7d;font-size:13px}.grid b{display:block;font:600 17px/2 ui-monospace,monospace}footer{font-size:13px;color:#557173;text-align:center}input[type=checkbox]{display:inline;vertical-align:middle;width:19px;height:19px;accent-color:#086b61;margin:0 7px 0 0}.ack{display:block;margin:16px 0}progress{accent-color:#07836e;width:100%}output{display:block;color:#006e64;overflow-wrap:anywhere;margin-top:10px}output.err{color:#ad3425}#notice{position:sticky;bottom:16px;background:#173f45;color:white;padding:12px;border-radius:10px}#notice:empty,output:empty,[hidden]{display:none!important}#notice.err{background:#832f24}label{font-size:14px;font-weight:500}#device{font-size:14px;color:#c7f5e6}#pending{background:#ffefcc;color:#6b4710;border-radius:10px;padding:12px}#file{border:1px dashed #85aaa2;background:#f5faf7}#wifi,#upgrade{scroll-margin:16px}
-#outputs .channel{display:flex;align-items:center;gap:14px;padding:18px 0}
-#outputs .channel+.channel{border-top:1px solid #dcebe6}
-#outputs .channel>div{flex:1}
-#outputs small{display:block;font-size:13px;color:#45686b}
-#outputs button{flex:0 0 119px;padding:10px 5px}
-#outputs .icon{width:42px;height:42px;display:grid;place-items:center;color:#056d66;background:#e3f4ef;border-radius:13px}
-#outputs svg{width:25px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
-#outputs .stop{background:#fff2e1;color:#8a4516;border-color:#edcd9c}
-#outputs p{font-size:13px;margin:0}
-#outputs h2{margin:0}
-@media(max-width:410px){#outputs .channel{gap:10px}#outputs button{flex-basis:101px}#outputs .icon{width:33px;height:36px}}
-@media(max-width:350px){#outputs .icon{display:none}}
-#panelSettings{border-top:1px solid #dcebe6;border-bottom:1px solid #dcebe6;padding:16px 0 14px}
-#panelSettings .row{margin-bottom:13px}
-#panelSettings h3{font-size:16px;margin:0}
-#panelSettings #resetPanel{flex:0 0 auto;min-height:32px;padding:4px 10px;font-size:13px}
-#panelSettings .setting{display:grid;grid-template-columns:74px 1fr;align-items:center;margin:10px 0;gap:10px}
-#panelSettings .setting>span{font-size:14px;font-weight:600}
-#panelSettings .choices{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;border-radius:13px;background:#eff5f3;padding:3px}
-#panelSettings .choices button{padding:7px 3px;line-height:1.3;background:transparent;border:1px solid transparent;font-size:14px;color:#426766}
-#panelSettings .choices small{font-size:12px;color:inherit;font-weight:400;margin-top:3px}
-#panelSettings .choices button[aria-pressed=true]{background:#086b61;color:white;box-shadow:0 2px 6px #145b4c21}
-#panelSettings .choices button:focus-visible{outline:3px solid #27b899;outline-offset:1px}
-#panelSettings #hint{margin-top:12px;line-height:1.65}
-#panelSettings #measured{color:#126b63;font-size:13px;margin-top:12px}
-#panelLight{border:1px solid #dbeae5;border-radius:15px;background:#f8fbfa;padding:12px 14px;margin:0 0 12px}
-#panelLight .row{margin:0 0 8px}
-#panelLight #lightValue{font-size:21px;font-weight:750;color:#086b61;font-variant-numeric:tabular-nums;margin-left:8px}
-#lightTrack{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;gap:10px;align-items:center;margin-bottom:10px}
-#lightTrack button{padding:0;min-height:40px;font-size:22px;color:#086b61}
-#lightRange{width:100%;min-height:38px;accent-color:#086b61;border:none;padding:0;margin:0;cursor:pointer}
-#panelLight button:focus-visible,#lightRange:focus-visible{outline:3px solid #27b899;outline-offset:2px}
-#lightPresets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;background:#eff5f3;border-radius:13px;padding:3px}
-#lightPresets button{border:0;background:transparent;color:#426766;font-size:13px;padding:7px 2px;line-height:1.25}
-#lightPresets button[aria-pressed=true]{background:#086b61;color:white;box-shadow:0 2px 6px #145b4c21}
-#lightPresets button small{font-size:11px;color:inherit;font-weight:500;margin-top:2px}
-@media(max-width:480px){#panelSettings .setting{grid-template-columns:1fr;gap:5px;margin:12px 0}#panelSettings .choices{gap:2px}#panelSettings .choices button{padding:7px 1px}#lightPresets{gap:2px}#lightPresets button{font-size:12px;padding:7px 1px}}
-#speakerVolume{border:1px solid #dbeae5;border-radius:15px;background:#f8fbfa;padding:14px;margin-bottom:14px}
-#speakerVolume .row{margin:0 0 9px}
-#speakerVolume #volumeValue{font-size:22px;font-weight:750;color:#086b61;font-variant-numeric:tabular-nums;margin-left:8px}
-#speakerVolume #mute{flex:0 0 86px;min-height:38px;padding:5px}
-#speakerVolume #mute[aria-pressed=true]{background:#fff1da;color:#8e4809;border-color:#f6c584}
-#volumeTrack{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;gap:12px;align-items:center;margin-bottom:12px}
-#volumeTrack button{padding:0;min-height:42px;font-size:22px;color:#086b61}
-#volumeRange{width:100%;min-height:40px;accent-color:#086b61;border:none;padding:0;margin:0;cursor:pointer}
-#speakerVolume button:focus-visible,#volumeRange:focus-visible{outline:3px solid #27b899;outline-offset:2px}
-#volume{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:#eff5f3;border-radius:13px;padding:3px}
-#volume button{border:0;background:transparent;color:#426766;font-size:14px}
-#volume button[aria-pressed=true]{background:#086b61;color:white}
-#volume button small{font-size:11px;color:inherit;font-weight:500}
-#outputs #toneHelp{margin:10px 0 0}
-#battery{--ink:#086b61;--fill:#129980;--track:#d3e8e1;color:var(--ink);background:#f0f8f5;border:1px solid #d8ebe5;border-radius:16px;padding:15px 17px;margin:16px 0}
-#battery[data-flag=low]{--ink:#884806;--fill:#c47110;--track:#efdbbb;background:#fff7e8;border-color:#f2d6a7}
-#battery[data-flag=critical]{--ink:#9d3325;--fill:#c94a38;--track:#f2d5ce;background:#fff3ef;border-color:#f4cfc5}
-#battery[data-flag=unknown]{--ink:#466268;--track:#dbe6e6;background:#f5f8f8;border-color:#e0e9e8}
-#battery .pair{display:grid;grid-template-columns:1fr 1fr;font-size:14px;align-items:end}
-#battery .pair>div:last-child{padding-left:18px;border-left:1px solid var(--track)}
-#battery strong{display:block;font-size:clamp(22px,6vw,28px);font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}
-#battery .gauge{height:7px;background:var(--track);border-radius:7px;margin:12px 0 9px;overflow:hidden}
-#chargeBar{display:block;height:100%;background:var(--fill);border-radius:7px;width:0}
-#batteryNote,#powerHint{font-size:13px;line-height:1.55;margin:0;color:inherit}
-#powerHint{color:#924711;margin:8px 0}
-#adcDetails{font-size:13px;margin-top:10px;border-top:1px solid var(--track);padding-top:8px}
-#adcDetails summary{cursor:pointer;font-weight:600}
-#adcText{white-space:pre-line;color:inherit;margin-top:6px}
-#warningRow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:13px;border-top:1px solid #dcebe6;margin-top:14px}
-#warningRow div{flex:1 1 160px}
-#warningRow small{margin-top:4px}
-#outputs #warningPreview{color:#086b61;flex-basis:110px}
-#outputs #warningState{margin-top:8px;color:#16645d}
-</style></head><body><main>
-<header><svg viewBox="0 0 240 160" aria-hidden="true"><g stroke="#99ffdb" opacity=".3" fill="none"><circle cx="124" cy="80" r="67"/><circle cx="124" cy="80" r="79"/><circle cx="124" cy="80" r="100"/><circle cx="186" cy="34" r="7"/><circle cx="211" cy="18" r="4"/></g><path d="M91 82 Q125 20 192 69 Q174 104 124 103 L97 91 Q76 119 45 118 Q58 99 66 83 L39 53 Q74 54 91 82" fill="#ffb462"/><path d="M104 65 Q138 37 154 56 L139 99 Q114 105 109 86Z" fill="#fff3d4"/><path d="M132 81 Q121 110 108 115 L108 87" fill="#ee7650"/><circle cx="168" cy="66" r="5" fill="#133640"/></svg>
-<div><small>赛博鱼缸</small><h1>鱼缸本地管理</h1><span id="device">仅限可信网络</span></div></header>
-<div id="dashboard">
-<section><div class="row"><h2>设备状态</h2><span class="tag" id="ready">连接中</span></div>
-<div id="battery" data-flag="unknown">
- <div class="pair">
-  <div>电池电压<strong id="batteryVoltage">— V</strong></div>
-  <div>估算电量<strong id="batteryPercent">—%</strong></div>
- </div>
- <div class="gauge" aria-hidden="true"><span id="chargeBar"></span></div>
- <p id="batteryNote" aria-live="polite">等待读取电池电压…</p>
- <details id="adcDetails" hidden><summary>电压采样详情</summary><output id="adcText"></output></details>
-</div>
-<div class="grid"><div><span>运行版本</span><b id="version"></b></div><div><span>当前分区</span><b id="slot"></b></div><div><span>运行时长</span><b id="uptime"></b></div></div>
-<output id="assetState"></output>
-<output id="lan"></output><a id="address" hidden></a><p id="pending" hidden></p>
-<details><summary>版本与无线诊断</summary><output id="diagnostics"></output></details></section>
-<section id="outputs" hidden>
-<h2>屏幕与声音</h2>
-<div class="channel">
- <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8M12 18v3M5 12q3-4 7-1t7-1"/></svg></span>
- <div><b>鱼缸画面</b><small id="lightState">等待设备回报</small></div>
- <button type="button" class="primary" id="light" disabled>唤醒亮屏</button>
-</div>
-<div id="panelSettings" hidden>
- <div class="row"><h3>屏幕调节</h3><button type="button" id="resetPanel" data-action="display_defaults">恢复默认</button></div>
- <div id="panelLight">
-  <div class="row"><label for="lightRange">背光亮度<strong id="lightValue">100%</strong></label></div>
-  <div id="lightTrack">
-   <button type="button" id="dimmer" aria-label="亮度减 5%">−</button>
-   <input id="lightRange" type="range" min="5" max="100" step="1" value="100">
-   <button type="button" id="brighter" aria-label="亮度加 5%">+</button>
-  </div>
-  <div id="lightPresets" role="group" aria-label="背光快捷档">
-   <button type="button" data-duty="64">护眼<small>6%</small></button>
-   <button type="button" data-duty="256">柔和<small>25%</small></button>
-   <button type="button" data-duty="512">标准<small>50%</small></button>
-   <button type="button" data-duty="768">高亮<small>75%</small></button>
-   <button type="button" data-duty="1024">满载<small>100%</small></button>
-  </div>
- </div>
- <div class="setting"><span>氛围主题</span><div class="choices" role="group" aria-label="氛围主题">
-  <button type="button" data-action="theme_0">经典青蓝</button>
-  <button type="button" data-action="theme_1">幽夜深蓝</button>
-  <button type="button" data-action="theme_2">暖礁微光</button>
-  <button type="button" data-action="theme_3">棱镜增强</button>
- </div></div>
- <div class="setting"><span>彩色线条</span><div class="choices" role="group" aria-label="彩色线条">
-  <button type="button" data-action="line_normal">原线</button><button type="button" data-action="line_bold">加粗</button>
- </div></div>
- <div class="setting"><span>棱镜开窗</span><div class="choices" role="group" aria-label="棱镜开窗">
-  <button type="button" data-action="window_50">50 mm<small>300px</small></button><button type="button" data-action="window_60">60 mm<small>366px</small></button><button type="button" data-action="window_70">70 mm<small>432px</small></button><button type="button" data-action="window_80">满屏<small>480px</small></button>
- </div></div>
- <div class="setting"><span>思考气泡</span><div class="choices" role="group" aria-label="思考气泡">
-  <button type="button" data-action="thoughts_on">开启<small>意图+情绪</small></button><button type="button" data-action="thoughts_off">关闭<small>纯净观景</small></button>
- </div></div>
- <div class="setting"><span>画面</span><div class="choices" role="group" aria-label="画面">
-  <button type="button" data-action="view_auto">正常动画</button><button type="button" data-action="view_fixed">静止对照</button>
- </div></div>
- <div class="setting"><span>自身热点</span><div class="choices" role="group" aria-label="自身热点策略">
-  <button type="button" data-action="ap_auto_on">空闲休眠<small>连网 3 分钟关 AP</small></button>
-  <button type="button" data-action="ap_auto_off">始终开启<small>保持热点广播</small></button>
- </div></div>
- <div class="setting"><span>互动</span><div class="choices" role="group" aria-label="互动测试">
-  <button type="button" id="feedTest" data-action="feed_test">投喂测试<small>单/双人自动</small></button>
-  <button type="button" id="tapGlass" data-action="tap_glass">轻敲缸壁<small>水波与惊望</small></button>
- </div></div>
- <div class="setting"><span>开关机秀</span><div class="choices" role="group" aria-label="开关机动画">
-  <button type="button" id="previewBoot" data-action="preview_boot">开机动画<small>巨浪入缸</small></button>
-  <button type="button" id="previewShutdown" data-action="preview_shutdown">关机动画<small>巨浪退场</small></button>
- </div></div>
- <p id="measured"></p>
- <p id="hint">亮度、音量、主题、开窗、思考气泡与热点策略均自动掉电记忆。实体键 SW1：单击熄屏休眠/淡入唤醒 · 双击静音/恢复 · 三击切歌（或直接开 BGM）· 四击唤醒热点 3 分钟 · 长按 2 秒松手关机。</p>
-</div>
-<div class="channel" id="bgmChannel" hidden>
- <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span>
- <div><b>背景音乐（随机）</b><small id="bgmState">等待曲目状态</small></div>
- <div style="display:flex;gap:6px;flex:0 0 auto">
-  <button type="button" id="bgmNext" style="flex:0 0 auto;min-width:68px;padding:10px 8px" disabled>下一首</button>
-  <button type="button" class="primary" id="bgmToggle" style="flex:0 0 96px;padding:10px 5px" disabled>开启 BGM</button>
- </div>
-</div>
-<div class="channel">
- <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg></span>
- <div><b>扬声器</b><small id="soundState">标准 · 双音提示</small></div>
- <button type="button" id="tone" disabled>试听一次</button>
+:root{
+  --white:#ffffff;
+  --bg:#f5f5f7;
+  --bg-2:#fbfbfd;
+  --ink:#1d1d1f;
+  --sub:#6e6e73;
+  --muted:#86868b;
+  --line:rgba(0,0,0,.075);
+  --line-strong:rgba(0,0,0,.13);
+  --ice:#0071e3;
+  --ice-hover:#0062c4;
+  --ice-soft:rgba(0,113,227,.09);
+  --obsidian:#1d1d1f;
+  --obsidian-hover:#000000;
+  --ok:#059669;
+  --ok-soft:rgba(5,150,105,.10);
+  --warn:#b45309;
+  --warn-soft:rgba(180,83,9,.09);
+  --danger:#dc2626;
+  --danger-soft:rgba(220,38,38,.085);
+  --shadow-card:0 1px 2px rgba(0,0,0,.03),0 0 0 .5px rgba(0,0,0,.055);
+  --shadow-pill:0 10px 30px -6px rgba(0,0,0,.14),0 2px 8px rgba(0,0,0,.06),0 0 0 .5px rgba(0,0,0,.07);
+  --radius:20px;
+  --radius-sm:13px;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Noto Sans CJK SC","Helvetica Neue",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;min-height:100%}
+body{
+  background:var(--bg);color:var(--ink);
+  font:14px/1.55 var(--font);font-variant-numeric:tabular-nums;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  padding-bottom:env(safe-area-inset-bottom,0);
+}
+h1,h2,h3,p,dl,dd{margin:0}
+button,input,select,a{font:inherit;color:inherit}
+button{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  cursor:pointer;border:0;background:transparent;white-space:nowrap;
+  touch-action:manipulation;border-radius:999px;min-height:36px;padding:0 14px;
+  font-weight:560;
+  transition:background-color .16s ease,color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .1s ease,opacity .16s ease;
+}
+button:active:not(:disabled){transform:scale(.98)}
+button:disabled{opacity:.42;cursor:default}
+button svg,.icon-box svg,.drop-ico svg,.t-ico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+button svg{width:15px;height:15px}
+:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+a{color:var(--ice);text-decoration:none;overflow-wrap:anywhere}
+a:hover{text-decoration:underline}
+[hidden]{display:none!important}
+code{font:500 12.5px/1.4 var(--mono);background:var(--bg);padding:2px 6px;border-radius:6px;color:var(--ink)}
 
-</div>
-<div id="speakerVolume" hidden>
- <div class="row"><label for="volumeRange">扬声器音量<strong id="volumeValue"></strong></label>
-  <button type="button" id="mute" aria-pressed="false">静音</button>
+/* ==================== GLOBAL TOPBAR ==================== */
+.topbar{
+  position:sticky;top:0;z-index:30;
+  background:rgba(255,255,255,.86);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--line);
+}
+.topbar-in{
+  max-width:1180px;margin:0 auto;height:54px;padding:0 clamp(14px,2.4vw,28px);
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;
+}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-mark{width:26px;height:26px;display:grid;place-items:center;flex-shrink:0}
+.brand-mark svg{width:24px;height:24px}
+.brand-text{display:flex;align-items:baseline;gap:8px;min-width:0}
+.brand-text h1{font-size:15.5px;font-weight:660;letter-spacing:-.02em;white-space:nowrap}
+.brand-sub{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.nav-pills{
+  display:inline-flex;align-items:center;padding:3px;border-radius:999px;
+  background:var(--bg);gap:2px;
+}
+.nav-pills button{
+  min-height:30px;padding:0 15px;font-size:13px;color:var(--sub);position:relative;
+}
+.nav-pills button:hover:not([aria-selected="true"]){color:var(--ink)}
+.nav-pills button[aria-selected="true"]{
+  background:var(--white);color:var(--ink);font-weight:620;
+  box-shadow:0 1px 4px rgba(0,0,0,.08),0 0 0 .5px rgba(0,0,0,.05);
+}
+.nav-dot{
+  width:6px;height:6px;border-radius:50%;background:var(--warn);display:inline-block;margin-left:2px;
+}
+.nav-dot.err{background:var(--danger)}
+
+.top-right{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
+.status-pill{
+  display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;
+  background:var(--bg);font-size:12.5px;font-weight:560;color:var(--sub);
+}
+.status-pill .dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0}
+.status-pill[data-state="ok"]{background:var(--ok-soft);color:var(--ok)}
+.status-pill[data-state="ok"] .dot{background:var(--ok)}
+.status-pill[data-state="warn"]{background:var(--warn-soft);color:var(--warn)}
+.status-pill[data-state="warn"] .dot{background:var(--warn)}
+.status-pill[data-state="err"]{background:var(--danger-soft);color:var(--danger)}
+.status-pill[data-state="err"] .dot{background:var(--danger)}
+.quick-power{
+  min-height:32px;padding:0 14px;font-size:12.5px;font-weight:600;
+  background:var(--obsidian);color:var(--white);
+}
+.quick-power:hover:not(:disabled){background:var(--obsidian-hover)}
+.quick-power.is-on{background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.quick-power.is-on:hover:not(:disabled){background:#eaecef}
+
+/* ==================== SHELL & ALERTS ==================== */
+main{max-width:1180px;margin:0 auto;padding:14px clamp(14px,2.4vw,28px) 40px}
+.alerts{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.alerts:empty{display:none}
+.banner{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:12px 16px;border-radius:14px;background:var(--white);
+  box-shadow:var(--shadow-card);border-left:3px solid var(--warn);
+  font-size:13.5px;color:var(--ink);
+}
+.banner.danger{border-left-color:var(--danger)}
+.banner.info{border-left-color:var(--ice)}
+.banner b{font-weight:620;margin-right:6px}
+.banner-act{
+  min-height:30px;padding:0 12px;font-size:12.5px;background:var(--bg);color:var(--ink);
+}
+.banner-act:hover:not(:disabled){background:#e9e9ed}
+
+/* ==================== HERO TELEMETRY STRIP ==================== */
+.hero-strip{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow-card);
+  margin-bottom:14px;overflow:hidden;
+}
+.kpi{
+  padding:13px 18px;min-width:0;position:relative;
+  display:flex;flex-direction:column;justify-content:space-between;gap:5px;
+}
+.kpi+.kpi::before{
+  content:"";position:absolute;left:0;top:16px;bottom:16px;width:1px;background:var(--line);
+}
+.kpi-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;color:var(--muted);font-weight:550}
+.kpi-val{font-size:22px;font-weight:680;letter-spacing:-.025em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi-sub{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi-bar{height:4px;border-radius:99px;background:rgba(0,0,0,.065);overflow:hidden;margin-top:2px}
+.kpi-bar span{display:block;height:100%;border-radius:99px;background:var(--ok);width:0;transition:width .35s ease,background-color .25s ease}
+.kpi[data-flag="low"] .kpi-val{color:var(--warn)}
+.kpi[data-flag="low"] .kpi-bar span{background:var(--warn)}
+.kpi[data-flag="critical"] .kpi-val{color:var(--danger)}
+.kpi[data-flag="critical"] .kpi-bar span{background:var(--danger)}
+.kpi[data-flag="unknown"] .kpi-bar span{background:var(--muted)}
+.kpi-click{cursor:pointer;transition:background-color .16s ease}
+.kpi-click:hover{background:var(--bg-2)}
+
+/* ==================== CARDS & GRID ==================== */
+.cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,.95fr);gap:14px;align-items:start}
+.cols-eq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{
+  background:var(--white);border-radius:var(--radius);
+  box-shadow:var(--shadow-card);padding:18px 22px;min-width:0;
+}
+.card-head{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:14px;
+}
+.card-title{display:flex;align-items:center;gap:10px;min-width:0}
+.card-title h2{font-size:16px;font-weight:650;letter-spacing:-.015em}
+.card-title small{display:block;font-size:12.5px;color:var(--muted);font-weight:450;margin-top:1px}
+.icon-box{
+  width:34px;height:34px;border-radius:10px;background:var(--bg);color:var(--ink);
+  display:grid;place-items:center;flex-shrink:0;
+}
+.icon-box.accent{background:var(--ice-soft);color:var(--ice)}
+.head-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+
+/* Buttons */
+.btn-primary{background:var(--obsidian);color:var(--white);min-height:40px;padding:0 18px;font-size:13.5px}
+.btn-primary:hover:not(:disabled){background:var(--obsidian-hover)}
+.btn-ice{background:var(--ice);color:var(--white);min-height:40px;padding:0 18px;font-size:13.5px}
+.btn-ice:hover:not(:disabled){background:var(--ice-hover)}
+.btn-soft{background:var(--bg);color:var(--ink);min-height:36px;padding:0 14px;font-size:13px}
+.btn-soft:hover:not(:disabled){background:#e9e9ed}
+.btn-ghost{color:var(--sub);min-height:32px;padding:0 10px;font-size:12.5px}
+.btn-ghost:hover:not(:disabled){background:var(--bg);color:var(--ink)}
+.btn-warn{background:var(--warn-soft);color:var(--warn);min-height:38px;padding:0 15px;font-size:13px}
+.btn-warn:hover:not(:disabled){background:rgba(180,83,9,.15)}
+.btn-outline{border:1px solid var(--line-strong);color:var(--ink);min-height:36px;padding:0 14px;font-size:13px;background:var(--white)}
+.btn-outline:hover:not(:disabled){background:var(--bg-2);border-color:rgba(0,0,0,.22)}
+.btn-full{width:100%;min-height:44px;font-size:14px}
+
+/* ==================== PRECISION SLIDER BLOCK ==================== */
+.slider-block{
+  background:var(--bg-2);border:1px solid var(--line);border-radius:16px;
+  padding:13px 16px;margin-bottom:14px;
+}
+.slider-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
+.slider-top label{font-size:13.5px;font-weight:600;color:var(--ink);display:flex;align-items:baseline;gap:8px}
+.slider-num{font-size:22px;font-weight:700;letter-spacing:-.03em;color:var(--ink)}
+.slider-meta{font-size:12px;color:var(--muted)}
+.slider-row{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;gap:10px;align-items:center;margin-bottom:10px}
+.step-btn{
+  width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;
+  background:var(--white);border:1px solid var(--line-strong);font-size:17px;font-weight:500;color:var(--ink);
+}
+.step-btn:hover:not(:disabled){background:var(--bg)}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;
+  cursor:pointer;margin:0;padding:0;border:0;
+}
+input[type=range]::-webkit-slider-runnable-track{
+  height:6px;border-radius:99px;
+  background:linear-gradient(to right,var(--obsidian) 0%,var(--obsidian) var(--p,0%),rgba(0,0,0,.11) var(--p,0%),rgba(0,0,0,.11) 100%);
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:22px;height:22px;border-radius:50%;margin-top:-8px;
+  background:var(--white);border:1px solid rgba(0,0,0,.12);
+  box-shadow:0 2px 6px rgba(0,0,0,.18);transition:transform .12s ease;
+}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.1)}
+input[type=range]::-moz-range-track{
+  height:6px;border-radius:99px;
+  background:linear-gradient(to right,var(--obsidian) 0%,var(--obsidian) var(--p,0%),rgba(0,0,0,.11) var(--p,0%),rgba(0,0,0,.11) 100%);
+}
+input[type=range]::-moz-range-thumb{
+  width:22px;height:22px;border-radius:50%;background:var(--white);
+  border:1px solid rgba(0,0,0,.12);box-shadow:0 2px 6px rgba(0,0,0,.18);
+}
+
+/* Segmented Presets */
+.seg{
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;
+  background:rgba(0,0,0,.048);padding:3px;border-radius:12px;
+}
+.seg button{
+  min-height:36px;padding:6px 4px;border-radius:9px;font-size:12.5px;color:var(--sub);
+  flex-direction:column;gap:1px;line-height:1.2;font-weight:550;
+}
+.seg button small{font-size:10.5px;font-weight:450;color:var(--muted)}
+.seg button:hover:not(:disabled):not([aria-pressed="true"]){color:var(--ink)}
+.seg button[aria-pressed="true"]{
+  background:var(--white);color:var(--ink);font-weight:630;
+  box-shadow:0 1px 4px rgba(0,0,0,.09),0 0 0 .5px rgba(0,0,0,.05);
+}
+.seg button[aria-pressed="true"] small{color:var(--ice)}
+
+/* Field Labels & Spec Window Cards */
+.field-label{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:12.5px;font-weight:600;color:var(--sub);margin:0 0 8px;
+}
+
+.lens-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.lens-btn{
+  border-radius:13px;padding:8px 6px;min-height:48px;border:1px solid var(--line-strong);
+  background:var(--white);flex-direction:column;gap:2px;font-size:13.5px;font-weight:650;
+}
+.lens-btn small{font:500 11px/1.2 var(--mono);color:var(--muted)}
+.lens-btn:hover:not(:disabled){border-color:rgba(0,0,0,.24);background:var(--bg-2)}
+.lens-btn[aria-pressed="true"]{
+  border-color:var(--obsidian);background:var(--obsidian);color:var(--white);
+}
+.lens-btn[aria-pressed="true"] small{color:rgba(255,255,255,.7)}
+
+/* Options Matrix */
+.opt-matrix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin-bottom:14px}
+.opt-item{min-width:0}
+.opt-item .field-label{margin-bottom:6px}
+.ap-wake-link{font-size:11.5px;color:var(--ice);padding:2px 8px;min-height:24px;background:var(--ice-soft)}
+.ap-wake-link:hover:not(:disabled){background:rgba(0,113,227,.16)}
+
+.measured-line{
+  margin-top:16px;padding-top:12px;border-top:1px solid var(--line);
+  font-size:12px;color:var(--sub);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+}
+
+/* ==================== AUDIO & BGM ==================== */
+.bgm-deck{
+  display:flex;align-items:center;gap:12px;padding:14px 16px;
+  border-radius:16px;background:var(--bg-2);border:1px solid var(--line);margin-bottom:16px;
+}
+.eq-box{
+  width:38px;height:38px;border-radius:11px;background:var(--white);border:1px solid var(--line);
+  display:flex;align-items:flex-end;justify-content:center;gap:3px;padding:10px 8px;flex-shrink:0;
+}
+.eq-box span{width:3px;height:5px;border-radius:3px;background:var(--muted);transition:height .2s ease}
+.bgm-deck.playing .eq-box{background:var(--obsidian);border-color:var(--obsidian)}
+.bgm-deck.playing .eq-box span{background:#5eead4;animation:eq .9s ease-in-out infinite}
+.bgm-deck.playing .eq-box span:nth-child(2){animation-delay:.22s}
+.bgm-deck.playing .eq-box span:nth-child(3){animation-delay:.46s}
+@keyframes eq{0%,100%{height:4px}50%{height:16px}}
+.bgm-info{flex:1;min-width:0}
+.bgm-info b{display:block;font-size:14px;font-weight:630}
+.bgm-info small{display:block;font-size:12px;color:var(--sub);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bgm-btns{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.bgm-btns button{min-height:34px;padding:0 11px;font-size:12.5px}
+
+.mute-btn{min-height:30px;padding:0 12px;font-size:12px;background:var(--white);border:1px solid var(--line-strong)}
+.mute-btn[aria-pressed="true"]{background:var(--warn-soft);color:var(--warn);border-color:rgba(180,83,9,.28)}
+
+.list-rows{display:flex;flex-direction:column}
+.list-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:13px 0;border-top:1px solid var(--line);
+}
+.list-row:first-child{border-top:0;padding-top:2px}
+.list-row:last-child{padding-bottom:0}
+.list-row>div{min-width:0}
+.list-row b{display:block;font-size:13.5px;font-weight:600}
+.list-row small{display:block;font-size:12px;color:var(--sub);margin-top:2px;line-height:1.45}
+.list-row button{flex-shrink:0;min-height:34px;padding:0 13px;font-size:12.5px}
+
+.gesture-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:2px}
+.gesture-item{
+  padding:9px 11px;border-radius:12px;background:var(--bg-2);border:1px solid var(--line);
+  font-size:12px;color:var(--sub);line-height:1.4;
+}
+.gesture-item b{display:block;color:var(--ink);font-size:12.5px;font-weight:620;margin-bottom:1px}
+
+/* ==================== DIAGNOSTICS & STORAGE ==================== */
+.bat-hero{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;
+  padding:16px 18px;border-radius:16px;background:var(--bg-2);border:1px solid var(--line);
+  margin-bottom:14px;
+}
+.bat-hero[data-flag="low"]{background:var(--warn-soft);border-color:rgba(180,83,9,.22)}
+.bat-hero[data-flag="critical"]{background:var(--danger-soft);border-color:rgba(220,38,38,.22)}
+.bat-metric span{display:block;font-size:12px;color:var(--sub)}
+.bat-metric strong{display:block;font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.2;margin-top:2px}
+.bat-hero[data-flag="low"] strong{color:var(--warn)}
+.bat-hero[data-flag="critical"] strong{color:var(--danger)}
+.bat-gauge{grid-column:1/-1;height:7px;border-radius:99px;background:rgba(0,0,0,.08);overflow:hidden}
+.bat-gauge span{display:block;height:100%;border-radius:99px;background:var(--ok);width:0;transition:width .35s ease}
+.bat-hero[data-flag="low"] .bat-gauge span{background:var(--warn)}
+.bat-hero[data-flag="critical"] .bat-gauge span{background:var(--danger)}
+.bat-note{grid-column:1/-1;font-size:12.5px;color:var(--sub);line-height:1.5}
+
+.kv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kv-grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.kv{
+  padding:11px 13px;border-radius:13px;background:var(--bg-2);border:1px solid var(--line);min-width:0;
+}
+.kv span{display:block;font-size:11.5px;color:var(--muted)}
+.kv b{display:block;font:610 13.5px/1.35 var(--mono);color:var(--ink);margin-top:3px;overflow-wrap:anywhere}
+details.tech{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+details.tech summary{
+  cursor:pointer;font-size:12.5px;font-weight:600;color:var(--sub);list-style:none;
+  display:flex;align-items:center;justify-content:space-between;user-select:none;
+}
+details.tech summary::-webkit-details-marker{display:none}
+details.tech summary::after{content:"展开";font-size:11.5px;font-weight:500;color:var(--ice)}
+details.tech[open] summary::after{content:"收起"}
+details.tech[open] summary{margin-bottom:12px;color:var(--ink)}
+
+.part-list{display:flex;flex-direction:column;gap:14px}
+.part-item{padding:13px 15px;border-radius:14px;background:var(--bg-2);border:1px solid var(--line)}
+.part-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;font-size:13px}
+.part-top b{font-weight:630}
+.part-badge{font:550 11px/1 var(--mono);padding:3px 8px;border-radius:999px;background:var(--ok-soft);color:var(--ok)}
+.part-badge.warn{background:var(--warn-soft);color:var(--warn)}
+.part-bar{height:6px;border-radius:99px;background:rgba(0,0,0,.07);overflow:hidden;margin-bottom:6px}
+.part-bar span{display:block;height:100%;border-radius:99px;background:var(--ice);width:0;transition:width .35s ease}
+.part-meta{display:flex;justify-content:space-between;gap:8px;font:450 11.5px/1.3 var(--mono);color:var(--muted);flex-wrap:wrap}
+
+.spark-wrap{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.spark-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12px;color:var(--sub)}
+.spark-legend{display:flex;align-items:center;gap:12px;font-size:11.5px;color:var(--muted)}
+.spark-legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
+#liveChart{display:block;width:100%;height:112px;border-radius:12px;background:var(--bg-2);border:1px solid var(--line)}
+
+/* ==================== WIFI & OTA FORMS ==================== */
+.field{display:block;margin-bottom:14px}
+.field>span{display:block;font-size:12.5px;font-weight:600;color:var(--sub);margin-bottom:6px}
+input[type=text],input[type=password],select{
+  display:block;width:100%;min-height:42px;padding:0 13px;border-radius:12px;
+  border:1px solid var(--line-strong);background:var(--white);font-size:14.5px;
+  transition:border-color .15s ease,box-shadow .15s ease;
+}
+input[type=text]:focus,input[type=password]:focus,select:focus{
+  outline:0;border-color:var(--ice);box-shadow:0 0 0 3px var(--ice-soft);
+}
+.pkg-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.pkg-chip{
+  font-size:12px;padding:4px 10px;border-radius:999px;
+  background:var(--bg);color:var(--sub);display:inline-flex;align-items:center;gap:5px;
+}
+.dropzone{
+  position:relative;border:1.5px dashed rgba(0,0,0,.18);border-radius:16px;
+  background:var(--bg-2);padding:20px 16px;text-align:center;margin-bottom:14px;
+  transition:border-color .16s ease,background-color .16s ease;cursor:pointer;
+}
+.dropzone:hover,.dropzone.drag{border-color:var(--ice);background:var(--ice-soft)}
+.dropzone input[type=file]{
+  position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;margin:0;
+}
+.dropzone b{display:block;font-size:14px;font-weight:620;margin-top:6px}
+.dropzone small{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+.drop-ico{
+  width:38px;height:38px;border-radius:12px;background:var(--white);border:1px solid var(--line);
+  display:inline-grid;place-items:center;color:var(--ice);
+}
+.ack-box{
+  display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:13px;
+  background:var(--bg-2);border:1px solid var(--line);margin:14px 0 16px;
+  font-size:13px;color:var(--ink);cursor:pointer;line-height:1.45;
+}
+.ack-box input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--obsidian);flex-shrink:0}
+.prog-wrap{margin-top:14px}
+.prog-bar{height:7px;border-radius:99px;background:rgba(0,0,0,.08);overflow:hidden}
+.prog-bar span{display:block;height:100%;background:var(--ice);width:0;transition:width .2s ease}
+output{display:block;font-size:13px;color:var(--sub);margin-top:10px;overflow-wrap:anywhere;line-height:1.5}
+output.ok{color:var(--ok)}
+output.err{color:var(--danger)}
+output.warn{color:var(--warn)}
+output:empty{display:none}
+.inline-note{
+  padding:11px 14px;border-radius:13px;background:var(--bg-2);border:1px solid var(--line);
+  font-size:12.5px;color:var(--sub);margin-bottom:14px;line-height:1.5;
+}
+.inline-note.warn{background:var(--warn-soft);border-color:rgba(180,83,9,.2);color:var(--warn)}
+.inline-note.info{background:var(--ice-soft);border-color:rgba(0,113,227,.2);color:var(--ice)}
+
+/* Floating Toast */
+.toast{
+  position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0));
+  transform:translate(-50%,16px);opacity:0;pointer-events:none;z-index:50;
+  max-width:min(92vw,520px);padding:11px 18px;border-radius:999px;
+  background:rgba(29,29,31,.93);color:var(--white);font-size:13px;font-weight:520;
+  box-shadow:var(--shadow-pill);backdrop-filter:blur(12px);
+  transition:opacity .2s ease,transform .2s ease;text-align:center;
+}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast.err{background:#b91c1c}
+
+footer{
+  margin-top:26px;padding-top:16px;border-top:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  font-size:12px;color:var(--muted);
+}
+
+/* ==================== RESPONSIVE ==================== */
+@media(max-width:960px){
+  .hero-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpi:nth-child(3)::before{display:none}
+  .kpi:nth-child(n+3){border-top:1px solid var(--line)}
+  .cols,.cols-eq{grid-template-columns:1fr}
+}
+@media(max-width:720px){
+  .topbar-in{
+    height:auto;padding:10px 14px;grid-template-columns:1fr auto;gap:8px 10px;
+  }
+  .brand-sub{display:none}
+  .nav-pills{
+    grid-column:1/-1;order:3;width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+  .nav-pills button{padding:0 8px;min-height:34px}
+  main{padding:14px 12px 68px}
+  .card{padding:18px 16px;border-radius:18px}
+  .hero-strip{border-radius:18px}
+  .kpi{padding:13px 14px}
+  .kpi-val{font-size:19px}
+  .lens-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .opt-matrix,.gesture-grid{grid-template-columns:1fr}
+  .kv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bgm-deck{flex-wrap:wrap}
+  .bgm-btns{width:100%;display:grid;grid-template-columns:1fr 1.3fr}
+}
+@media(max-height:460px) and (min-width:560px){
+  .topbar-in{height:46px;padding:0 16px;grid-template-columns:auto 1fr auto}
+  .nav-pills{grid-column:auto;order:0;width:auto;display:inline-flex;justify-self:center}
+  .brand-sub{display:none}
+  .hero-strip{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .kpi:nth-child(n+3){border-top:0}
+  .kpi:nth-child(3)::before{display:block}
+  .cols,.cols-eq{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lens-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bgm-btns button{padding:0 9px;font-size:12px}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+ <div class="topbar-in">
+  <div class="brand">
+   <span class="brand-mark" aria-hidden="true">
+    <svg viewBox="0 0 28 28"><path d="M14 3.2 23.6 8.7v10.6L14 24.8 4.4 19.3V8.7Z" fill="none" stroke="#1d1d1f" stroke-width="1.75" stroke-linejoin="round"/><path d="M4.4 8.7 14 14.2l9.6-5.5M14 14.2v10.6" fill="none" stroke="#1d1d1f" stroke-width="1.35" stroke-linejoin="round" opacity=".45"/><path d="M6.8 18.2 21.2 9.8" fill="none" stroke="#0071e3" stroke-width="1.8" stroke-linecap="round"/></svg>
+   </span>
+   <div class="brand-text">
+    <h1>赛博鱼缸</h1>
+    <span class="brand-sub" id="device">本地控制台</span>
+   </div>
+  </div>
+  <nav class="nav-pills" role="tablist" aria-label="控制台分区">
+   <button type="button" role="tab" id="tabControl" data-tab="control" aria-selected="true">控制</button>
+   <button type="button" role="tab" id="tabDiag" data-tab="diag" aria-selected="false">设备状态<span class="nav-dot" id="diagDot" hidden></span></button>
+   <button type="button" role="tab" id="tabSystem" data-tab="system" aria-selected="false">网络与升级<span class="nav-dot" id="sysDot" hidden></span></button>
+  </nav>
+  <div class="top-right">
+   <span class="status-pill" id="readyPill" data-state="warn"><span class="dot"></span><span id="ready">连接中</span></span>
+   <button type="button" class="quick-power" id="quickLight" disabled>唤醒亮屏</button>
+  </div>
  </div>
- <div id="volumeTrack">
-  <button type="button" id="quieter" aria-label="音量减 5%">−</button>
-  <input id="volumeRange" type="range" min="0" max="100" step="1" value="50" aria-describedby="toneHelp">
-  <button type="button" id="louder" aria-label="音量加 5%">+</button>
+</header>
+
+<main>
+ <div class="alerts" id="alerts">
+  <div class="banner" id="pendingBanner" hidden>
+   <div><b>待重启生效</b><span id="pending"></span></div>
+  </div>
+  <div class="banner danger" id="reefBanner" hidden>
+   <div><b>动画资源未加载</b><span>请前往「网络与升级」上传签名的 <code>reef-*.aq</code> 动画包后即可亮屏。</span></div>
+   <button type="button" class="banner-act" data-jump="system">前往上传</button>
+  </div>
+  <div class="banner" id="batBanner" hidden>
+   <div><b id="batBannerTitle">低电量保护</b><span id="batBannerMsg"></span></div>
+   <button type="button" class="banner-act" data-jump="diag">查看电源</button>
+  </div>
  </div>
- <div id="volume" role="group" aria-label="快捷音量">
-  <button type="button" data-volume="25">轻声<small>25%</small></button>
-  <button type="button" data-volume="50">标准<small>50%</small></button>
-  <button type="button" data-volume="75">增强<small>75%</small></button>
+
+ <!-- Hero Telemetry Strip -->
+ <section class="hero-strip" aria-label="核心状态概览">
+  <div class="kpi kpi-click" id="kpiBattery" data-flag="unknown" data-jump="diag" title="点击查看电池与 ADC 详情">
+   <div class="kpi-head"><span>电池电源</span><span id="kpiBatState">读取中</span></div>
+   <div class="kpi-val"><span id="heroVolt">— V</span></div>
+   <div class="kpi-bar"><span id="heroBar"></span></div>
+   <div class="kpi-sub" id="heroPct">估算电量 —%</div>
+  </div>
+  <div class="kpi">
+   <div class="kpi-head"><span>光学屏幕</span><span id="heroDutyTag">—</span></div>
+   <div class="kpi-val" id="heroScreen">等待回报</div>
+   <div class="kpi-sub" id="heroOptics">棱镜开窗与线条</div>
+  </div>
+  <div class="kpi">
+   <div class="kpi-head"><span>背景配乐</span><span id="heroVolTag">音量 —</span></div>
+   <div class="kpi-val" id="heroBgm">—</div>
+   <div class="kpi-sub" id="heroBgmSub">等待音频状态</div>
+  </div>
+  <div class="kpi kpi-click" data-jump="system" title="点击查看网络与固件">
+   <div class="kpi-head"><span>固件与网络</span><span id="heroSlot">—</span></div>
+   <div class="kpi-val" id="heroVer">—</div>
+   <div class="kpi-sub" id="heroNet">运行 —</div>
+  </div>
+ </section>
+
+ <!-- ==================== TAB 1: CONTROL ==================== -->
+ <div id="paneControl">
+  <div class="cols" id="outputs">
+   <!-- Left Column: Display & Optics -->
+   <div class="stack">
+    <section class="card">
+     <div class="card-head">
+      <div class="card-title">
+       <span class="icon-box accent"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8 20h8M12 17v3M6 11q3-3 6-.5t6-.5"/></svg></span>
+       <div><h2>光学与画面</h2><small id="lightState">等待设备回报</small></div>
+      </div>
+      <div class="head-actions">
+       <button type="button" class="btn-ghost" id="resetPanel" data-action="display_defaults">恢复默认</button>
+       <button type="button" class="btn-primary" id="light" disabled>唤醒亮屏</button>
+      </div>
+     </div>
+
+     <div id="panelSettings" hidden>
+      <!-- Backlight -->
+      <div class="slider-block" id="panelLight">
+       <div class="slider-top">
+        <label for="lightRange">背光亮度 <span class="slider-num" id="lightValue">100%</span></label>
+        <span class="slider-meta" id="lightDutyLabel">1024 / 1024</span>
+       </div>
+       <div class="slider-row">
+        <button type="button" class="step-btn" id="dimmer" aria-label="亮度减 5%">−</button>
+        <input id="lightRange" type="range" min="5" max="100" step="1" value="100">
+        <button type="button" class="step-btn" id="brighter" aria-label="亮度加 5%">+</button>
+       </div>
+       <div class="seg" id="lightPresets" role="group" aria-label="背光快捷档">
+        <button type="button" data-duty="64">护眼<small>6%</small></button>
+        <button type="button" data-duty="256">柔和<small>25%</small></button>
+        <button type="button" data-duty="512">标准<small>50%</small></button>
+        <button type="button" data-duty="768">高亮<small>75%</small></button>
+        <button type="button" data-duty="1024">满载<small>100%</small></button>
+       </div>
+      </div>
+
+      <!-- Prism Window -->
+      <div class="field-label"><span>棱镜开窗尺寸</span><span>匹配 45° 分光立方</span></div>
+      <div class="lens-grid" role="group" aria-label="棱镜开窗">
+       <button type="button" class="lens-btn" data-action="window_50">50 mm<small>300 × 308</small></button>
+       <button type="button" class="lens-btn" data-action="window_60">60 mm<small>366 × 376</small></button>
+       <button type="button" class="lens-btn" data-action="window_70">70 mm<small>432 × 444</small></button>
+       <button type="button" class="lens-btn" data-action="window_80">满屏<small>480 × 480</small></button>
+      </div>
+
+      <!-- Options Matrix -->
+      <div class="opt-matrix" style="margin-bottom:4px">
+       <div class="opt-item">
+        <div class="field-label"><span>彩色线条</span></div>
+        <div class="seg" role="group" aria-label="彩色线条">
+         <button type="button" data-action="line_normal">原线</button>
+         <button type="button" data-action="line_bold">加粗</button>
+        </div>
+       </div>
+       <div class="opt-item">
+        <div class="field-label"><span>画面模式</span></div>
+        <div class="seg" role="group" aria-label="画面模式">
+         <button type="button" data-action="view_auto">正常动画</button>
+         <button type="button" data-action="view_fixed">静止对照<small>显示地址</small></button>
+        </div>
+       </div>
+       <div class="opt-item" style="grid-column:1/-1">
+        <div class="field-label">
+         <span>自身热点策略</span>
+         <button type="button" class="ap-wake-link" id="apWakeBtn" data-action="ap_wake" hidden>唤醒 3 分钟</button>
+        </div>
+        <div class="seg" role="group" aria-label="自身热点策略">
+         <button type="button" data-action="ap_auto_on">空闲休眠<small>连网 3 分钟自动关 AP</small></button>
+         <button type="button" data-action="ap_auto_off">始终开启<small>保持热点广播</small></button>
+        </div>
+       </div>
+      </div>
+
+      <div class="measured-line">
+       <span>所有显示、音量与热点设置均自动掉电记忆</span>
+       <output id="response" aria-live="polite" hidden></output>
+      </div>
+     </div>
+    </section>
+   </div>
+
+   <!-- Right Column: Audio & BGM + Physical Key -->
+   <div class="stack">
+    <section class="card">
+     <div class="card-head">
+      <div class="card-title">
+       <span class="icon-box"><svg viewBox="0 0 24 24"><path d="M4 10h4l5-4v12l-5-4H4z"/><path d="M16.5 9.5a3.5 3.5 0 0 1 0 5M19 7a7 7 0 0 1 0 10"/></svg></span>
+       <div><h2>音频与配乐</h2><small id="soundState">等待扬声器状态</small></div>
+      </div>
+     </div>
+
+     <!-- BGM Deck -->
+     <div class="bgm-deck" id="bgmChannel" hidden>
+      <div class="eq-box" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="bgm-info">
+       <b>背景音乐</b>
+       <small id="bgmState">等待曲目状态</small>
+      </div>
+      <div class="bgm-btns">
+       <button type="button" class="btn-outline" id="bgmNext" disabled>下一首</button>
+       <button type="button" class="btn-primary" id="bgmToggle" disabled>开启 BGM</button>
+      </div>
+     </div>
+
+     <!-- Volume -->
+     <div class="slider-block" id="speakerVolume" hidden>
+      <div class="slider-top">
+       <label for="volumeRange">扬声器音量 <span class="slider-num" id="volumeValue">50%</span></label>
+       <button type="button" class="mute-btn" id="mute" aria-pressed="false">静音</button>
+      </div>
+      <div class="slider-row">
+       <button type="button" class="step-btn" id="quieter" aria-label="音量减 5%">−</button>
+       <input id="volumeRange" type="range" min="0" max="100" step="1" value="50">
+       <button type="button" class="step-btn" id="louder" aria-label="音量加 5%">+</button>
+      </div>
+      <div class="seg" id="volume" role="group" aria-label="快捷音量">
+       <button type="button" data-volume="25">轻声<small>25%</small></button>
+       <button type="button" data-volume="50">标准<small>50%</small></button>
+       <button type="button" data-volume="75">增强<small>75%</small></button>
+      </div>
+     </div>
+
+     <!-- Speaker Check & Low-Battery Policy -->
+     <div class="list-rows">
+      <div class="list-row">
+       <div><b>扬声器试听</b><small>发送双音提示检查连接，需先休眠熄屏</small></div>
+       <button type="button" class="btn-soft" id="tone" disabled>试听一次</button>
+      </div>
+      <div class="list-row">
+       <div>
+        <b>低电量保护提醒</b>
+        <small id="warningState">电压 ≤ 3.60 V 持续 15 秒自动熄屏提醒</small>
+       </div>
+      </div>
+     </div>
+    </section>
+
+    <section class="card">
+     <div class="card-head" style="margin-bottom:12px;padding-bottom:10px">
+      <div class="card-title">
+       <span class="icon-box"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></span>
+       <div><h2>SW1 实体键手势</h2><small>机身顶部多功能按键</small></div>
+      </div>
+     </div>
+     <div class="gesture-grid">
+      <div class="gesture-item"><b>单击</b>熄屏休眠 / 平滑淡入唤醒</div>
+      <div class="gesture-item"><b>双击</b>亮屏下一键静音 / 恢复音量</div>
+      <div class="gesture-item"><b>三击</b>随机切歌，或直接开启 BGM</div>
+      <div class="gesture-item"><b>四击</b>临时唤醒自身热点 3 分钟</div>
+      <div class="gesture-item" style="grid-column:1/-1"><b>长按 2 秒松手</b>安全关机并切断主电源</div>
+     </div>
+    </section>
+   </div>
+  </div>
  </div>
- <p id="toneHelp">松手后实时生效并自动掉电保存（亮屏下也可双击 SW1 一键静音/恢复，三击 SW1 切歌/开 BGM）。增强试听约 +6 dB，请勿贴耳。</p>
- <button type="button" id="toneBoost" disabled>试听增强 +6 dB</button>
- <div id="warningRow">
-  <div><b>低电量提醒</b><small>电压持续 ≤ 3.60 V 达 15 秒，自动熄屏后响两声。每 10 分钟最多提醒一次。</small></div>
-  <button type="button" id="warningPreview" disabled>试听提醒音</button>
+
+ <!-- ==================== TAB 2: STATUS ==================== -->
+ <div id="paneDiag" hidden>
+  <div class="cols-eq">
+   <div class="stack">
+    <!-- Battery & Power -->
+    <section class="card">
+     <div class="card-head">
+      <div class="card-title">
+       <span class="icon-box"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 10.5v3M6 10v4M10 10v4"/></svg></span>
+       <div><h2>电池与电源</h2><small>单节锂电池电压监测与保护</small></div>
+      </div>
+     </div>
+     <div class="bat-hero" id="battery" data-flag="unknown">
+      <div class="bat-metric"><span>电池电压</span><strong id="batteryVoltage">— V</strong></div>
+      <div class="bat-metric"><span>估算电量</span><strong id="batteryPercent">—%</strong></div>
+      <div class="bat-gauge" aria-hidden="true"><span id="chargeBar"></span></div>
+      <p class="bat-note" id="batteryNote" aria-live="polite">等待读取电池电压…</p>
+     </div>
+     <details class="tech" id="adcSection" hidden>
+      <summary>GPIO3 电压采样详情 <span id="adcErrTag" style="color:var(--danger);margin-left:6px"></span></summary>
+      <div class="kv-grid" id="adcGrid"></div>
+     </details>
+    </section>
+
+    <!-- Partitions -->
+    <section class="card">
+     <div class="card-head">
+      <div class="card-title">
+       <span class="icon-box accent"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span>
+       <div><h2>独立资源存储</h2><small>动画与配乐独立分区，支持免重启热更新</small></div>
+      </div>
+     </div>
+     <div class="part-list" id="partList"></div>
+     <output id="assetState"></output>
+    </section>
+   </div>
+
+   <div class="stack">
+    <!-- Device & Radio Summary -->
+    <section class="card">
+     <div class="card-head">
+      <div class="card-title">
+       <span class="icon-box"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/></svg></span>
+       <div><h2>本机与网络概览</h2><small id="diagSub">ESP32-S3 硬件运行状态</small></div>
+      </div>
+     </div>
+     <div class="kv-grid" id="sysGrid"></div>
+    </section>
+
+    <!-- Collapsible Render & Telemetry -->
+    <section class="card">
+     <div class="card-head">
+      <div class="card-title">
+       <span class="icon-box"><svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg></span>
+       <div><h2>显示与运行遥测</h2><small id="measured">480×480 RGB565 光学输出</small></div>
+      </div>
+     </div>
+     <div class="kv-grid" id="pipeGrid"></div>
+     <details class="tech" id="chartDetails">
+      <summary>实时帧率与电压趋势</summary>
+      <div class="spark-wrap" style="margin-top:0;padding-top:0;border-top:0">
+       <div class="spark-head">
+        <span>近 40 次轮询曲线</span>
+        <span class="spark-legend"><span><i style="background:#0071e3"></i>实测 FPS</span><span><i style="background:#059669"></i>电压 V</span></span>
+       </div>
+       <canvas id="liveChart" width="520" height="112" aria-label="实时帧率与电压曲线"></canvas>
+      </div>
+     </details>
+    </section>
+   </div>
+  </div>
  </div>
- <p id="warningState"></p>
-</div>
-<p>SW1 快捷操作：单击休眠/唤醒，双击静音/恢复，三击切歌（或开 BGM），长按满 2 秒右缘涌起蓄势浪峰、松手播放「巨浪退场」关机断电。局域网连网且热点空闲 3 分钟自动休眠省电（断网自动重开）。</p>
-<output id="response" aria-live="polite"></output>
-</section>
-<section id="wifi"><div class="row"><h2>连接局域网</h2><button id="scan">扫描网络</button></div>
-<p>选择 2.4 GHz 加密网络。连接时手机可能短暂断网，请留在鱼缸热点上。</p>
-<select aria-label="可用网络" id="nets"><option value="">手动输入网络名称</option></select>
-<form id="join"><label>Wi-Fi 名称<input id="ssid" autocomplete="off" required maxlength="32"></label><label>Wi-Fi 密码<input id="pwd" type="password" autocomplete="off" minlength="8" maxlength="63" required></label>
-<button class="primary">保存并连接</button></form><output id="connection"></output></section>
-<section id="upgrade"><h2>本地固件与资源升级</h2><p>支持已签名的鱼缸固件（<code>tank-*.aq</code>）、动画资源包（<code>reef-*.aq</code>）及背景音乐包（<code>bgm-*.aq</code>）。支持 32 KiB 断点续传：固件升级需手动关机再开机生效，资源包校验通过后即时生效、无需重启。</p><output id="saved"></output>
-<output id="powerHint"></output>
-<form id="ota"><input aria-label="选择升级包" type="file" id="file" accept=".aq" required><output id="package"></output>
-<label class="ack"><input type="checkbox" id="power" required>已接稳 USB 电源，写入期间不会关机或拔线</label>
-<button class="primary" id="upload" disabled>上传并校验</button></form>
-<progress id="bar" max="100" value="0" hidden></progress><output id="result" aria-live="polite"></output></section></div>
-<output id="notice" aria-live="polite"></output>
-<footer>本地 HTTP · 请勿设置公网端口转发</footer></main>
+
+ <!-- ==================== TAB 3: NETWORK & OTA ==================== -->
+ <div id="paneSystem" hidden>
+  <div class="cols-eq">
+   <!-- OTA Upgrade -->
+   <section class="card" id="upgrade">
+    <div class="card-head">
+     <div class="card-title">
+      <span class="icon-box accent"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span>
+      <div><h2>本地签名升级</h2><small>ECDSA P-256 验签 · 32 KiB 断点续传</small></div>
+     </div>
+    </div>
+
+    <div class="pkg-chips">
+     <span class="pkg-chip"><code>tank-*.aq</code> 固件（需重启）</span>
+     <span class="pkg-chip"><code>reef-*.aq</code> 动画包（即时生效）</span>
+     <span class="pkg-chip"><code>bgm-*.aq</code> 配乐包（即时生效）</span>
+    </div>
+
+    <div class="inline-note info" id="savedBox" hidden><span id="saved"></span></div>
+    <div class="inline-note warn" id="powerHintBox" hidden><span id="powerHint"></span></div>
+    <div class="inline-note warn" id="otaBusyBox" hidden>
+     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <span>上传升级包前需先熄屏并停止音频输出。</span>
+      <button type="button" class="btn-warn" id="prepOtaBtn" style="min-height:30px;padding:0 12px;font-size:12px">立即休眠熄屏</button>
+     </div>
+    </div>
+
+    <form id="ota">
+     <div class="dropzone" id="dropzone">
+      <input aria-label="选择升级包" type="file" id="file" accept=".aq" required>
+      <span class="drop-ico"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M12 17v-6m0 0-2.5 2.5M12 11l2.5 2.5"/></svg></span>
+      <b id="dropTitle">点击或拖入 .aq 升级包</b>
+      <small id="dropSub">选择后将在本地校验 AQU1 包头与角色类型</small>
+     </div>
+     <output id="package"></output>
+     <label class="ack-box">
+      <input type="checkbox" id="power" required>
+      <span>已接稳 USB 电源，写入与校验期间不会关机、断电或拔线</span>
+     </label>
+     <button class="btn-primary btn-full" id="upload" disabled>上传并校验</button>
+    </form>
+
+    <div class="prog-wrap" id="progWrap" hidden>
+     <div class="prog-bar"><span id="barFill"></span></div>
+     <progress id="bar" max="100" value="0" hidden></progress>
+    </div>
+    <output id="result" aria-live="polite"></output>
+   </section>
+
+   <!-- Network & Wi-Fi -->
+   <div class="stack">
+    <section class="card">
+     <div class="card-head">
+      <div class="card-title">
+       <span class="icon-box"><svg viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/></svg></span>
+       <div><h2>局域网与热点状态</h2><small>仅限同一局域网直连，无云端转发</small></div>
+      </div>
+      <button type="button" class="btn-soft" id="apWakeSys" data-action="ap_wake" hidden style="min-height:32px;font-size:12px">唤醒热点</button>
+     </div>
+     <div class="kv-grid two" style="margin-bottom:14px">
+      <div class="kv"><span>设备热点名</span><b id="netAp">—</b></div>
+      <div class="kv"><span>局域网地址</span><b id="netAddrWrap"><a id="address" hidden></a><span id="addressEmpty">未分配</span></b></div>
+     </div>
+     <output id="lan" style="margin-top:0"></output>
+     <div class="inline-note" id="lanOnlyNote" hidden style="margin:12px 0 0">当前正通过局域网访问。出于安全限制，修改路由器 Wi-Fi 需先连接鱼缸自身热点（<code>192.168.4.1:8080</code>）。</div>
+    </section>
+
+    <section class="card" id="wifi" hidden>
+     <div class="card-head">
+      <div class="card-title">
+       <span class="icon-box accent"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+       <div><h2>配置局域网 Wi-Fi</h2><small>选择 2.4 GHz WPA2/WPA3 加密网络</small></div>
+      </div>
+      <button type="button" class="btn-soft" id="scan">扫描网络</button>
+     </div>
+     <div class="inline-note">连接路由器期间手机可能短暂切换网络，请保持连接在鱼缸热点上直至上方显示局域网地址。</div>
+     <label class="field">
+      <span>扫描到的可用网络</span>
+      <select aria-label="可用网络" id="nets"><option value="">手动输入网络名称</option></select>
+     </label>
+     <form id="join">
+      <label class="field"><span>Wi-Fi 名称（SSID）</span><input id="ssid" type="text" autocomplete="off" required maxlength="32" placeholder="输入 2.4 GHz 网络名称"></label>
+      <label class="field"><span>Wi-Fi 密码</span><input id="pwd" type="password" autocomplete="off" minlength="8" maxlength="63" required placeholder="至少 8 位 WPA2 密码"></label>
+      <button class="btn-primary btn-full">保存并连接</button>
+     </form>
+     <output id="connection"></output>
+    </section>
+   </div>
+  </div>
+ </div>
+
+ <footer>
+  <span>赛博鱼缸 · 本地直连 HTTP 控制台</span>
+  <span>仅限可信局域网使用 · 请勿设置公网端口转发</span>
+ </footer>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<output id="notice" hidden></output>
+
 <script>
+'use strict';
 const $=id=>document.getElementById(id);
-let busy=false,state={},valid=false,selectedRole=0;
-const errors={tone_failed:'提示音未能发送。可继续使用屏幕，重启后再尝试试听。',output_busy:'请先熄屏，等待设备空闲后再试。',output_failed:'设备未完成输出，请检查状态。',command:'无法识别这项操作。',offset:'断点已变化，请刷新后继续。',prefix:'已写入的数据校验失败，断点已清除，请重新上传。',checkpoint:'无法保存进度，请检查存储空间。',interrupted:'传输中断，已保留上次写入的断点。',battery:'电量偏低或仍在采样，暂不能升级。',power:'请确认供电稳定。',pending:'已有待启动版本，请先关机再开机。',partition:'当前分区表未包含独立资源分区，请先执行一次 USB 分区迁移。',header:'升级包格式或长度错误。',role:'该升级包不适用于鱼缸。',signature:'签名无效，请核对签名密钥。',version:'只能安装比当前版本更新的固件。',digest:'文件校验失败，请重新获取升级包。',image:'镜像或资源内容校验失败。',busy:'设备忙或尚未就绪，请稍后重试。',wifi:'请检查名称和密码的字节长度。',scan:'设备正在连接，请稍后再扫描。',ap_only:'请连接鱼缸热点后配网。',connect:'连接失败，请检查网络和密码。',subnet:'只允许同一局域网访问。'};
-function say(id,s,err=false){$(id).textContent=s;$(id).classList.toggle('err',err)}
+let busy=false,state={},valid=false,selectedRole=0,lastStatus=0,refreshing=false,controlling=false;
+let activeTab='control',toastTimer=null,lastPoll=null;
+const historyBuf=[];
+
+const errors={
+ tone_failed:'提示音未能发送，可继续使用屏幕，重启后再尝试试听。',
+ output_busy:'请先休眠熄屏并等待音频空闲后再试。',
+ output_failed:'设备未完成输出，请检查状态。',
+ command:'无法识别这项操作。',
+ offset:'断点已变化，请刷新后继续。',
+ prefix:'已写入的数据校验失败，断点已清除，请重新上传。',
+ checkpoint:'无法保存进度，请检查存储空间。',
+ interrupted:'传输中断，已保留上次写入的断点。',
+ battery:'电量偏低或仍在采样，暂不能升级。',
+ power:'请确认供电稳定。',
+ pending:'已有待启动版本，请先长按关机再开机。',
+ partition:'当前分区表未包含独立资源分区，请先执行一次 USB 分区迁移。',
+ header:'升级包格式或长度错误。',
+ role:'该升级包不适用于鱼缸。',
+ signature:'签名无效，请核对签名密钥。',
+ version:'只能安装比当前版本更新的固件。',
+ digest:'文件校验失败，请重新获取升级包。',
+ image:'镜像或资源内容校验失败。',
+ busy:'设备忙或尚未就绪，请稍后重试。',
+ wifi:'请检查名称和密码的字节长度。',
+ scan:'设备正在连接，请稍后再扫描。',
+ ap_only:'请连接鱼缸热点后配网。',
+ connect:'连接失败，请检查网络和密码。',
+ subnet:'只允许同一局域网访问。'
+};
+
+const resetNames={0:'未知',1:'上电复位',3:'软件重启',4:'异常重启',5:'中断看门狗',6:'任务看门狗',7:'看门狗',8:'休眠唤醒',9:'欠压复位'};
+
+function say(id,s,mode=''){
+ const el=$(id);if(!el)return;
+ el.textContent=s;
+ el.className=mode===true?'err':(mode||'');
+}
+function toast(msg,err=false){
+ const t=$('toast');
+ clearTimeout(toastTimer);
+ if(!msg){t.classList.remove('show','err');t.textContent='';return}
+ t.textContent=msg;
+ t.classList.toggle('err',err);
+ t.classList.add('show');
+ if(!err)toastTimer=setTimeout(()=>t.classList.remove('show'),4200);
+}
 function check(x,status){if(status>=400)throw Error(errors[x.error]||'操作失败，请检查设备状态。');return x}
 async function api(path,data){
  const options={method:data===undefined?'GET':'POST',body:data,cache:'no-store'};
  if(path==='status'&&window.AbortSignal?.timeout)options.signal=AbortSignal.timeout(10000);
  const r=await fetch('/api/'+path,options);
- return check(await r.json(),r.status)
+ return check(await r.json(),r.status);
 }
-let lastStatus=0, refreshing=false, controlling=false;
-const panelButtons=[...document.querySelectorAll('#panelSettings button[data-action]')];
+function fmtUptime(s){
+ if(s==null)return '—';
+ if(s<60)return s+' 秒';
+ const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;
+ return h?h+' 时 '+m+' 分':m+' 分 '+sec+' 秒';
+}
+function fillKv(containerId,items){
+ const host=$(containerId);host.textContent='';
+ for(const [k,v] of items){
+  const d=document.createElement('div');d.className='kv';
+  const sp=document.createElement('span');sp.textContent=k;
+  const b=document.createElement('b');b.textContent=v;
+  d.append(sp,b);host.appendChild(d);
+ }
+}
+
+/* ==================== TABS ==================== */
+const tabMap={control:'paneControl',diag:'paneDiag',system:'paneSystem'};
+function switchTab(name){
+ if(!tabMap[name])return;
+ activeTab=name;
+ for(const [k,pid] of Object.entries(tabMap)){
+  $(pid).hidden=k!==name;
+  const btn=document.querySelector('.nav-pills button[data-tab="'+k+'"]');
+  if(btn)btn.setAttribute('aria-selected',String(k===name));
+ }
+ if(name==='diag')drawChart();
+}
+document.querySelectorAll('.nav-pills button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+document.querySelectorAll('[data-jump]').forEach(el=>el.onclick=()=>switchTab(el.dataset.jump));
+
+/* ==================== BACKLIGHT & SETTINGS ==================== */
+const panelButtons=[...document.querySelectorAll('#paneControl button[data-action], #apWakeSys')];
 const lightButtons=[...document.querySelectorAll('#lightPresets button')];
 const lightSlider=$('lightRange');
 let lightDraft=null,lightTimer;
 const dutyToPct=d=>Math.max(5,Math.min(100,Math.round(d*100/1024)));
 const pctToDuty=p=>p>=100?1024:Math.max(32,Math.min(1024,Math.round(p*1024/100)));
+function paintRange(el){
+ const min=Number(el.min||0),max=Number(el.max||100),val=Number(el.value||0);
+ el.style.setProperty('--p',(max>min?((val-min)*100/(max-min)):0)+'%');
+}
+
 function showSettings(m,blocked){
  $('panelSettings').hidden=m.target_1024==null;
  if($('panelSettings').hidden)return;
- const selected=['theme_'+(m.theme??3),m.bold?'line_bold':'line_normal','window_'+m.lens_mm,(m.thoughts??true)?'thoughts_on':'thoughts_off',m.fixed?'view_fixed':'view_auto',(state.ap_auto??true)?'ap_auto_on':'ap_auto_off'];
+ const selected=[
+  m.bold?'line_bold':'line_normal',
+  'window_'+m.lens_mm,
+  m.fixed?'view_fixed':'view_auto',
+  (state.ap_auto??true)?'ap_auto_on':'ap_auto_off'
+ ];
  const toneBusy=m.audio_active&&!m.bgm_playing;
  const locked=blocked||toneBusy||m.panel_error;
  for(const b of panelButtons){
-  const needAwake=b.id==='feedTest'||b.id==='tapGlass'||b.id==='previewShutdown';
-  const isBoot=b.id==='previewBoot';
-  const isAction=needAwake||isBoot;
-  b.disabled=locked||(needAwake&&(!m.backlight||m.fixed))||(isBoot&&(m.reef_ready===false||!m.scanning));
-  if(b.id!=='resetPanel'&&!isAction)b.setAttribute('aria-pressed',String(selected.includes(b.dataset.action)))
+  const act=b.dataset.action;
+  const isWake=act==='ap_wake';
+  const isReset=act==='display_defaults';
+  if(isWake){
+   b.hidden=state.ap_active!==false;
+   b.disabled=blocked;
+   continue;
+  }
+  b.disabled=locked;
+  if(!isReset)b.setAttribute('aria-pressed',String(selected.includes(act)));
  }
  const curDuty=lightDraft??m.target_1024;
  const curPct=dutyToPct(curDuty);
  if(lightDraft===null)lightSlider.value=curPct;
+ paintRange(lightSlider);
  $('lightValue').textContent=curPct+'%';
+ $('lightDutyLabel').textContent=curDuty>=1024?'1024 / 1024 · 满载 DC':curDuty+' / 1024';
  lightSlider.setAttribute('aria-valuetext',curPct+'%');
  lightSlider.disabled=locked;
  $('dimmer').disabled=locked||curPct<=5;
  $('brighter').disabled=locked||curPct>=100;
  for(const b of lightButtons){
   b.disabled=locked;
-  b.setAttribute('aria-pressed',String(Math.abs(curDuty-Number(b.dataset.duty))<=8))
+  b.setAttribute('aria-pressed',String(Math.abs(curDuty-Number(b.dataset.duty))<=8));
  }
- $('measured').textContent='当前实测背光 '+Math.round(m.duty_1024*100/1024)+'%（'+(m.duty_1024>=1024?'100% 满载 DC':m.duty_1024+'/1024')+'）· 扫描间断 '+m.scan_gaps+' 次 · 慢填充 '+m.slow_blocks+' 次'
+ $('measured').textContent='实测背光 '+Math.round(m.duty_1024*100/1024)+'%（'+(m.duty_1024>=1024?'满载 DC':m.duty_1024+'/1024')+'）· 扫描间断 '+m.scan_gaps+' · 慢填充 '+m.slow_blocks;
 }
 function commitLight(){
  clearTimeout(lightTimer);
- const d=lightDraft;
- lightDraft=null;
+ const d=lightDraft;lightDraft=null;
  if(d===null||busy||controlling||d===state.outputs?.target_1024){enable();return}
- control('light:'+d)
+ control('light:'+d);
 }
 function adjustLightDuty(d,delay=0){
  if(busy||controlling||!state.outputs)return;
@@ -260,7 +1031,7 @@ function adjustLightDuty(d,delay=0){
  lightSlider.value=dutyToPct(lightDraft);
  enable();
  if(delay)lightTimer=setTimeout(commitLight,delay);
- else commitLight()
+ else commitLight();
 }
 lightSlider.oninput=()=>{clearTimeout(lightTimer);lightDraft=pctToDuty(Number(lightSlider.value));enable()};
 lightSlider.onchange=()=>adjustLightDuty(pctToDuty(Number(lightSlider.value)));
@@ -270,9 +1041,12 @@ $('dimmer').onclick=()=>adjustLightDuty(pctToDuty(dutyToPct(lightDraft??state.ou
 $('brighter').onclick=()=>adjustLightDuty(pctToDuty(dutyToPct(lightDraft??state.outputs.target_1024)+5),180);
 for(const b of lightButtons)b.onclick=()=>adjustLightDuty(Number(b.dataset.duty));
 for(const b of panelButtons)b.onclick=()=>control(b.dataset.action);
-const levels=Array.from(document.querySelectorAll('#volume button'));
+
+/* ==================== VOLUME ==================== */
+const levels=[...document.querySelectorAll('#volume button')];
 const slider=$('volumeRange');
 let draft=null,unmuted=50,volumeTimer;
+
 function displayVolume(m,blocked){
  const ok=Number.isInteger(m.volume);
  $('speakerVolume').hidden=!ok;
@@ -280,6 +1054,7 @@ function displayVolume(m,blocked){
  const v=draft??m.volume;
  if(m.volume>0)unmuted=m.volume;
  if(draft===null)slider.value=v;
+ paintRange(slider);
  $('volumeValue').textContent=v+'%';
  slider.setAttribute('aria-valuetext',v+'%');
  const locked=blocked||(m.audio_active&&!m.bgm_playing);
@@ -291,22 +1066,21 @@ function displayVolume(m,blocked){
  $('mute').textContent=v===0?'恢复声音':'静音';
  for(const b of levels){
   b.disabled=locked;
-  b.setAttribute('aria-pressed',String(v===Number(b.dataset.volume)))
+  b.setAttribute('aria-pressed',String(v===Number(b.dataset.volume)));
  }
 }
 function commitVolume(){
  clearTimeout(volumeTimer);
- const v=draft;
- draft=null;
+ const v=draft;draft=null;
  if(v===null||busy||controlling||v===state.outputs?.volume){enable();return}
- control('volume:'+v)
+ control('volume:'+v);
 }
 function adjust(v,delay=0){
  if(busy||controlling||!state.outputs)return;
  clearTimeout(volumeTimer);
  draft=Math.max(0,Math.min(100,v));slider.value=draft;enable();
  if(delay)volumeTimer=setTimeout(commitVolume,delay);
- else commitVolume()
+ else commitVolume();
 }
 slider.oninput=()=>{clearTimeout(volumeTimer);draft=Number(slider.value);enable()};
 slider.onchange=()=>adjust(Number(slider.value));
@@ -316,181 +1090,445 @@ $('quieter').onclick=()=>adjust((draft??state.outputs.volume)-5,180);
 $('louder').onclick=()=>adjust((draft??state.outputs.volume)+5,180);
 $('mute').onclick=()=>adjust((draft??state.outputs.volume)===0?unmuted:0);
 for(const b of levels)b.onclick=()=>adjust(Number(b.dataset.volume));
+
+/* ==================== STATE & CONTROLS ==================== */
 function enable(){
  const blocked=busy||controlling||!state.ready||!!state.pending;
  const uploadBlocked=busy||controlling||!state.ready||(selectedRole===1&&!!state.pending);
  $('upload').disabled=uploadBlocked||state.battery?.ota_blocked||!valid||!$('power').checked;
  const m=state.outputs;
  $('outputs').hidden=!m;
- if(!m)return;
+ $('otaBusyBox').hidden=!(m&&(m.backlight||m.audio_active));
+ $('prepOtaBtn').disabled=busy||controlling||!state.ready;
+ if(!m){
+  $('quickLight').disabled=true;
+  return;
+ }
  showSettings(m,blocked);
  const toneBusy=m.audio_active&&!m.bgm_playing;
  const noReef=m.reef_ready===false;
- $('light').disabled=busy||controlling||(!m.backlight&&(blocked||noReef||!m.scanning||m.panel_error||toneBusy));
+ const lightDis=busy||controlling||(!m.backlight&&(blocked||noReef||!m.scanning||m.panel_error||toneBusy));
+ $('light').disabled=lightDis;
+ $('quickLight').disabled=lightDis;
+ $('light').textContent=m.backlight?'休眠熄屏':'唤醒亮屏';
+ $('light').className=m.backlight?'btn-warn':'btn-primary';
+ $('quickLight').textContent=m.backlight?'休眠熄屏':'唤醒亮屏';
+ $('quickLight').classList.toggle('is-on',!!m.backlight);
+
  const hasBgm=(m.bgm_tracks??0)>0;
  $('bgmChannel').hidden=!hasBgm;
  if(hasBgm){
   const b=state.battery;
+  $('bgmChannel').classList.toggle('playing',!!m.bgm_playing);
   $('bgmToggle').textContent=m.bgm_wanted?'停止 BGM':'开启 BGM';
-  $('bgmToggle').className=m.bgm_wanted?'stop':'primary';
+  $('bgmToggle').className=m.bgm_wanted?'btn-warn':'btn-primary';
   $('bgmToggle').disabled=blocked||m.audio_error||toneBusy||(!m.bgm_wanted&&m.volume===0);
   $('bgmNext').disabled=blocked||m.audio_error||!m.bgm_playing;
   $('bgmState').textContent=m.audio_error?'音频暂不可用':
    m.bgm_playing?'随机播放中 · 第 '+(m.bgm_track||1)+' / '+m.bgm_tracks+' 首':
-   m.bgm_wanted?(b?.low?'低电量已自动暂停，充电后恢复':!m.backlight?'已开启 · 亮屏后自动播放':m.volume===0?'已静音 · 调高音量即可播放':'准备播放中…'):
+   m.bgm_wanted?(b?.low?'低电量已暂停，充电后恢复':!m.backlight?'已开启 · 亮屏后自动播放':m.volume===0?'已静音 · 调高音量即可播放':'准备播放中…'):
    m.volume===0?'当前已静音 · 调高音量后可开启':'已关闭 · '+m.bgm_tracks+' 首配乐随机轮播';
  }
  displayVolume(m,blocked);
- $('tone').disabled=blocked||m.audio_error||m.audio_active||m.backlight||m.volume===0||draft!==null;
- 
- $('toneBoost').disabled=$('tone').disabled;
+ const toneDis=blocked||m.audio_error||m.audio_active||m.backlight||m.volume===0||draft!==null;
+ $('tone').disabled=toneDis;
  const b=state.battery;
- $('warningPreview').disabled=$('tone').disabled||b?.state==='critical';
  const alertState=m.audio_error?'音频不可用':m.volume===0?'已静音':
   b?.state==='critical'?'极低电压，暂停提醒并优先关机':
   b?.warning_cooldown_s?'冷却剩余 '+b.warning_cooldown_s+' 秒':
   b?.warning_wait_s?'低电压确认中，还需 '+b.warning_wait_s+' 秒':
   b?.warning_due?'等待熄屏或音频空闲':
   !b?.mv?'等待读数稳定':'已开启，跟随当前音量';
- $('warningState').textContent=alertState+' · 本次开机已自动提醒 '+(m.warnings_sent??0)+' 次';
- $('light').textContent=m.backlight?'休眠熄屏':'唤醒亮屏';
- $('light').className=m.backlight?'stop':'primary';
- $('soundState').textContent=m.audio_error?'试听暂不可用':m.backlight?'熄屏后可试听':m.audio_active?'正在输出音频':m.volume===0?'已静音':'双音提示 · 先低后高';
- lightLabel()
-}
-function lightLabel(){
- const m=state.outputs;if(!m)return;
- $('lightState').textContent=m.panel_error?'屏幕驱动异常':m.reef_ready===false?'动画资源未加载 · 请在下方上传 reef .aq':m.backlight?(m.still?'静止对照 · 显示地址':'动画 · 持续播放'):m.scanning?'已熄屏 · 扫描正常':'等待画面刷新'
+ $('warningState').textContent='电压 ≤ 3.60 V 自动熄屏提醒 · '+alertState+'（本次已提醒 '+(m.warnings_sent??0)+' 次）';
+ $('soundState').textContent=m.audio_error?'扬声器暂不可用':m.bgm_playing?'正在播放背景音乐':m.backlight?'熄屏后可试听提示音':m.audio_active?'正在输出音频':m.volume===0?'已静音':'已空闲 · 可试听提示音';
+ $('lightState').textContent=m.panel_error?'屏幕驱动异常':noReef?'动画资源未加载 · 请上传 reef .aq':m.backlight?(m.still?'静止对照 · 显示局域网地址':'动画播放中 · '+(m.lens_mm===80?'满屏 480×480':m.lens_mm+' mm 开窗')):m.scanning?'已熄屏 · 扫描同步正常':'等待画面刷新';
 }
 
 async function control(action){
  if(busy||controlling)return;
- controlling=true;enable();say('response','等待鱼缸响应…');
+ controlling=true;enable();
+ say('response','正在同步指令…');
  try{
   const reply=await api('control',action);
   if(!reply.outputs)throw Error('未收到设备状态');
   if(action.startsWith('volume:')&&reply.outputs.volume!==Number(action.slice(7)))throw Error('音量回读不一致，请刷新确认。');
   if(action.startsWith('light:')&&reply.outputs.target_1024!==Number(action.slice(6)))throw Error('背光回读不一致，请刷新确认。');
-  show(reply);
+  show(reply,false);
+  let text='';
   if(action.startsWith('volume:')){
-   say('response',reply.outputs.volume?'设备音量已设为 '+reply.outputs.volume+'%。':'扬声器已静音。');
-   return
+   text=reply.outputs.volume?'扬声器音量已设为 '+reply.outputs.volume+'%':'扬声器已静音';
+  }else if(action.startsWith('light:')){
+   text='背光目标已设为 '+dutyToPct(reply.outputs.target_1024)+'%'+(reply.outputs.backlight?'，正在平滑过渡':'，下次亮屏生效');
+  }else{
+   const msg={
+    screen_on:'已平滑淡入唤醒鱼缸，原地继续播放',
+    screen_off:'已直接熄屏进入休眠',
+    ap_auto_on:'已设为自身热点空闲 3 分钟自动休眠',
+    ap_auto_off:'已设为自身热点始终开启',
+    ap_wake:'已临时唤醒自身热点 3 分钟',
+    tone:'提示音已发送，请听扬声器发声',
+    bgm_on:'已开启随机背景音乐',
+    bgm_off:'已柔和停止背景音乐',
+    bgm_next:'已随机切换至下一首配乐',
+    display_defaults:'已恢复默认光学与画面设置'
+   };
+   text=msg[action]||(reply.outputs.backlight?'设置已实时应用':'已保存，下次亮屏生效');
   }
-  if(action.startsWith('light:')){
-   say('response','背光目标已设为 '+dutyToPct(reply.outputs.target_1024)+'%'+(reply.outputs.backlight?'，正在平滑过渡。':'，下次点亮时生效。'));
-   return
-  }
-  const msg={screen_on:'已平滑淡入唤醒鱼缸，原地继续播放。',screen_off:'已直接熄屏进入休眠。',preview_boot:'已触发「巨浪入缸」开机动画，请查看鱼缸画面。',preview_shutdown:'已播放「巨浪退场」关机动画并熄屏。',ap_auto_on:'已开启自身热点空闲自动休眠（局域网在线且无设备连接热点 3 分钟后自动关闭，断网自动重开）。',ap_auto_off:'已设为自身热点始终开启。',ap_wake:'已临时唤醒自身热点 3 分钟。',tone:'提示音数据已发送，请听扬声器是否发声。',tone_boost:'增强试听已发送。',tone_battery:'提醒音已发送，先高后低。试听不影响自动提醒的冷却时间。',feed_test:'已触发投喂惊喜动画，请查看鱼缸画面。',tap_glass:'已轻敲缸壁，请观察水波与角色反应。',bgm_on:'已开启随机背景音乐，可随时调节下方音量或切歌。',bgm_off:'已柔和停止背景音乐。',bgm_next:'已随机切换到下一首配乐。'};
-  say('response',(action==='tone_soft'||action==='tone_high'?msg.tone:msg[action])||(action==='display_defaults'?'已恢复默认设置。':reply.outputs.backlight?'设置已应用。':'已设置，下次点亮时生效。'))
+  say('response',text,'ok');
+  toast(text);
  }catch(e){
-  say('response',e instanceof TypeError?'回执中断，请核对实际状态。不会自动重放。':e.message,true)
+  const m=e instanceof TypeError?'回执中断，请核对设备实际状态（不会自动重放）':e.message;
+  say('response',m,true);toast(m,true);
  }finally{controlling=false;enable()}
 }
-$('light').onclick=()=>control(state.outputs.backlight?'screen_off':'screen_on');
+$('light').onclick=$('quickLight').onclick=()=>control(state.outputs.backlight?'screen_off':'screen_on');
+$('prepOtaBtn').onclick=async()=>{
+ if(state.outputs?.bgm_wanted)await control('bgm_off');
+ if(state.outputs?.backlight)await control('screen_off');
+};
 $('bgmToggle').onclick=()=>control(state.outputs.bgm_wanted?'bgm_off':'bgm_on');
 $('bgmNext').onclick=()=>control('bgm_next');
 $('tone').onclick=()=>control('tone');
+$('chartDetails').ontoggle=()=>{if($('chartDetails').open)drawChart()};
 
-$('toneBoost').onclick=()=>control('tone_boost');
-$('warningPreview').onclick=()=>control('tone_battery');
+/* ==================== BATTERY & TELEMETRY ==================== */
 function showBattery(b){
  const known=Number.isInteger(b?.mv)&&Number.isInteger(b?.percent);
  const flag=!known?'unknown':b.state;
+ const volt=known?(b.mv/1000).toFixed(2)+' V':'— V';
+ const pct=known?b.percent+'%':'—%';
  $('battery').dataset.flag=flag;
- $('batteryVoltage').textContent=known?(b.mv/1000).toFixed(2)+' V':'— V';
- $('batteryPercent').textContent=known?b.percent+'%':'—%';
+ $('kpiBattery').dataset.flag=flag;
+ $('batteryVoltage').textContent=volt;
+ $('heroVolt').textContent=volt;
+ $('batteryPercent').textContent=pct;
+ $('heroPct').textContent=known?'估算电量 '+b.percent+'%':(b?.state==='sampling'?'电压采样中…':'等待读数');
  $('chargeBar').style.width=(known?b.percent:0)+'%';
- const d=b?.adc;
- $('adcDetails').hidden=!d;
- const lines=[];
- if(d){
-  if(d.error)lines.push('ADC 错误 '+d.error);
-  if(Number.isInteger(d.sample_mv)){
-   lines.push('GPIO3 滤波中值 '+d.pin_mv+' mV',
-    '滤波前 '+d.unfiltered_min_mv+'–'+d.unfiltered_max_mv+' mV，滤波后 '+d.pin_min_mv+'–'+d.pin_max_mv+' mV',
-    'ADC 原始值 '+d.raw_min+'–'+d.raw_max+'，每 '+d.samples_per_mean+' 次取一组均值',
-    '单组折算 '+(d.sample_mv/1000).toFixed(3)+' V，仅供排查');
-  }
-  lines.push('近 5 组有效 '+d.valid+' 组'+(d.valid?'，范围 '+d.window_min_mv+'–'+d.window_max_mv+' mV':''),
-   '开机已采 '+d.groups+' 组，滤波后跨度超 24 mV 共 '+d.wide+' 组，丢弃 '+d.rejected+' 组');
- }
- $('adcText').textContent=lines.join('\n');
- const messages={setup:'电压采集初始化失败。',read:'ADC 读取失败。',calibration:'ADC 电压换算失败。',
+ $('heroBar').style.width=(known?b.percent:0)+'%';
+ $('kpiBatState').textContent=!b?'离线':flag==='critical'?'极低电':flag==='low'?'偏低':flag==='normal'?'正常':b.state==='sampling'?'采样中':'待定';
+
+ const messages={
+  setup:'电压采集初始化失败。',read:'ADC 读取失败。',calibration:'ADC 电压换算失败。',
   noisy:'单组采样波动过大，暂不估算电量。',range:'分压折算值超出 2.50–4.30 V，请核对电池端电压。',
   recovering:'正在等待连续 5 组有效读数。',swing:'多组电压相差超过 0.18 V，暂不估算电量。',
-  stale:'电压采样中断，正在重新采集。'};
+  stale:'电压采样中断，正在重新采集。'
+ };
  const note=!b?'连接中断，等待刷新。':
   !known&&messages[b.reason]?messages[b.reason]:
   b.state==='sampling'?'电压采样中，约需 5 秒。':
   !known?'暂时没有可用的电压读数。':
-  b.state==='critical'?'电压过低，请立即充电。持续低压将自动关机。':
-  b.low?'电量偏低，背光已限制为柔和。请接入 USB 充电。':
-  '按单节锂电池电压估算，充电时可能偏高。';
+  b.state==='critical'?'电压过低，请立即接入 USB 充电。持续低压将自动关机。':
+  b.low?'电量偏低，背光已限制为柔和，请接入 USB 充电。':
+  '按单节锂电池电压估算，充电期间读数可能略高。';
  $('batteryNote').textContent=note;
- $('powerHint').textContent=b?.low?'低电量保护中，电压恢复到 3.70 V 后可升级。':
-  b?.ota_blocked?'等待电压采样完成。':'';
+
+ $('batBanner').hidden=!(b&&(b.low||b.state==='critical'));
+ if(!$('batBanner').hidden){
+  $('batBanner').classList.toggle('danger',b.state==='critical');
+  $('batBannerTitle').textContent=b.state==='critical'?'极低电压警告':'低电量保护';
+  $('batBannerMsg').textContent=note;
+ }
+ const ph=b?.low?'低电量保护中，电池电压恢复到 3.70 V 以上后方可升级。':
+  b?.ota_blocked?'正在等待电池电压采样稳定，完成后解锁上传。':'';
+ $('powerHint').textContent=ph;
+ $('powerHintBox').hidden=!ph;
+
+ const d=b?.adc;
+ $('adcSection').hidden=!d;
+ if(d){
+  $('adcErrTag').textContent=d.error?'ADC 错误 '+d.error:'';
+  const rows=[];
+  if(Number.isInteger(d.sample_mv)){
+   rows.push(
+    ['GPIO3 滤波中值',d.pin_mv+' mV'],
+    ['滤波后范围',d.pin_min_mv+'–'+d.pin_max_mv+' mV'],
+    ['滤波前范围',d.unfiltered_min_mv+'–'+d.unfiltered_max_mv+' mV'],
+    ['ADC 原始值',d.raw_min+'–'+d.raw_max],
+    ['每组过采样',d.samples_per_mean+' 次均值'],
+    ['单组折算',(d.sample_mv/1000).toFixed(3)+' V']
+   );
+  }
+  rows.push(
+   ['近 5 组有效',d.valid+' / 5'],
+   ['窗口范围',d.valid?d.window_min_mv+'–'+d.window_max_mv+' mV':'—'],
+   ['累计 / 超幅 / 丢弃',d.groups+' / '+d.wide+' / '+d.rejected]
+  );
+  fillKv('adcGrid',rows);
+ }
 }
-function show(a){
- state=a;lastStatus=performance.now();
+
+function showPartitions(assets){
+ const list=$('partList');list.textContent='';
+ if(!assets){say('assetState','');return}
+ const items=[
+  ['动画资源分区 (reef)',assets.reef],
+  ['背景音乐分区 (bgm)',assets.bgm]
+ ];
+ for(const [label,x] of items){
+  const wrap=document.createElement('div');wrap.className='part-item';
+  const top=document.createElement('div');top.className='part-top';
+  const name=document.createElement('b');name.textContent=label;
+  const badge=document.createElement('span');
+  badge.className='part-badge'+(x?.valid?'':' warn');
+  badge.textContent=!x?.present?'未分区':x.valid?'v'+x.version+' 已挂载':'未安装';
+  top.append(name,badge);
+  const bar=document.createElement('div');bar.className='part-bar';
+  const fill=document.createElement('span');
+  const pct=x?.capacity?Math.min(100,Math.round((x.bytes||0)*100/x.capacity)):0;
+  fill.style.width=(x?.valid?pct:0)+'%';
+  bar.appendChild(fill);
+  const meta=document.createElement('div');meta.className='part-meta';
+  const s1=document.createElement('span');
+  s1.textContent=x?.capacity?((x.bytes||0)/1048576).toFixed(2)+' / '+(x.capacity/1048576).toFixed(2)+' MiB ('+pct+'%)':'无独立分区';
+  const s2=document.createElement('span');
+  s2.textContent=x?.sha?'SHA '+x.sha:'—';
+  meta.append(s1,s2);
+  wrap.append(top,bar,meta);list.appendChild(wrap);
+ }
+ const bad=!assets.reef?.valid;
+ say('assetState',bad?'提示：未检测到有效动画资源，请在「网络与升级」上传 reef .aq。':'',bad?'warn':'');
+}
+
+function drawChart(){
+ const c=$('liveChart');if(!c||c.offsetParent===null)return;
+ const dpr=Math.min(window.devicePixelRatio||1,2);
+ const w=Math.max(240,Math.round(c.clientWidth)),h=112;
+ c.width=w*dpr;c.height=h*dpr;
+ const ctx=c.getContext('2d');ctx.scale(dpr,dpr);
+ ctx.clearRect(0,0,w,h);
+ const pad={l:30,r:34,t:12,b:18},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;
+
+ // Horizontal guides
+ ctx.strokeStyle='rgba(0,0,0,.06)';ctx.lineWidth=1;
+ for(let i=0;i<=2;i++){
+  const y=pad.t+ph*i/2;
+  ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();
+ }
+ if(historyBuf.length<2){
+  ctx.fillStyle='#86868b';ctx.font='12px -apple-system,sans-serif';ctx.textAlign='center';
+  ctx.fillText('正在累积实时轮询采样…',w/2,h/2+4);
+  return;
+ }
+ const maxFps=Math.max(30,...historyBuf.map(p=>p.fps||0));
+ ctx.fillStyle='#86868b';ctx.font='10px ui-monospace,monospace';
+ ctx.textAlign='right';ctx.fillText(Math.round(maxFps),pad.l-5,pad.t+4);ctx.fillText('0',pad.l-5,h-pad.b+3);
+ ctx.textAlign='left';ctx.fillText('4.2V',w-pad.r+4,pad.t+4);ctx.fillText('3.3V',w-pad.r+4,h-pad.b+3);
+
+ const n=historyBuf.length;
+ const xAt=i=>pad.l+(n>1?i*pw/(n-1):pw);
+ // FPS area + line
+ ctx.beginPath();
+ historyBuf.forEach((p,i)=>{
+  const x=xAt(i),y=pad.t+ph*(1-Math.min(maxFps,Math.max(0,p.fps||0))/maxFps);
+  i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+ });
+ ctx.strokeStyle='#0071e3';ctx.lineWidth=2;ctx.lineJoin='round';ctx.stroke();
+ ctx.lineTo(xAt(n-1),pad.t+ph);ctx.lineTo(xAt(0),pad.t+ph);ctx.closePath();
+ const g=ctx.createLinearGradient(0,pad.t,0,pad.t+ph);
+ g.addColorStop(0,'rgba(0,113,227,.16)');g.addColorStop(1,'rgba(0,113,227,0)');
+ ctx.fillStyle=g;ctx.fill();
+
+ // Voltage line (3.30 - 4.25 V)
+ const vPts=historyBuf.filter(p=>p.mv);
+ if(vPts.length>1){
+  ctx.beginPath();let started=false;
+  historyBuf.forEach((p,i)=>{
+   if(!p.mv)return;
+   const x=xAt(i),norm=Math.max(0,Math.min(1,(p.mv-3300)/950)),y=pad.t+ph*(1-norm);
+   started?ctx.lineTo(x,y):(ctx.moveTo(x,y),started=true);
+  });
+  ctx.strokeStyle='#059669';ctx.lineWidth=1.6;ctx.stroke();
+ }
+}
+
+function show(a,isPoll=true){
+ const nowMs=performance.now();
+ let liveFps=historyBuf.length?historyBuf[historyBuf.length-1].fps:null;
+ if(isPoll){
+  if(lastPoll&&a.outputs&&lastPoll.outputs&&a.build===lastPoll.build&&a.uptime>=lastPoll.uptime){
+   const dt=(nowMs-lastPoll.ts)/1000;
+   const df=a.outputs.animation_frames-lastPoll.outputs.animation_frames;
+   if(dt>=1.0&&df>=0)liveFps=df/dt;
+  }
+  const dtPoll=lastPoll?(nowMs-lastPoll.ts)/1000:99;
+  if(!lastPoll||dtPoll>=1.0){
+   lastPoll={ts:nowMs,build:a.build,uptime:a.uptime,outputs:a.outputs?{animation_frames:a.outputs.animation_frames}:null};
+   historyBuf.push({fps:liveFps??(a.outputs?.backlight?a.outputs.target_fps:0),mv:a.battery?.mv||null});
+   if(historyBuf.length>40)historyBuf.shift();
+  }
+ }
+
+ state=a;lastStatus=nowMs;
  showBattery(a.battery);
- $('device').textContent=a.ap;$('version').textContent=a.version;$('slot').textContent=a.slot;$('uptime').textContent=a.uptime<60?a.uptime+' 秒':Math.floor(a.uptime/60)+' 分';
- if(a.assets){
-  const fmt=(label,x)=>!x?.present?label+'：未分区':x.valid?label+' v'+x.version+'（'+(x.bytes/1048576).toFixed(2)+' / '+(x.capacity/1048576).toFixed(2)+' MiB）':label+'：未安装（容量 '+(x.capacity/1048576).toFixed(2)+' MiB）';
-  say('assetState',fmt('动画分区',a.assets.reef)+' · '+fmt('音乐分区',a.assets.bgm),!a.assets.reef?.valid);
- }else{say('assetState','')}
- $('ready').textContent=a.ready?(a.confirmed?'启动已确认':'已就绪'):'初始化中';$('wifi').hidden=!a.via_ap;
- const joined=a.ip!=='0.0.0.0';
- say('diagnostics',['构建标识 '+a.build,a.outputs?.target_fps?'动画目标 '+a.outputs.target_fps+' FPS，已显示 '+a.outputs.animation_frames+' 帧，跳过 '+a.outputs.animation_skips+' 帧':'',a.outputs?.max_fill_us!=null?'单块最长填充 '+a.outputs.max_fill_us+' μs，超过 650 μs 共 '+a.outputs.slow_blocks+' 次':'', a.tx_limit_dbm!=null?'发射功率上限 '+a.tx_limit_dbm+' dBm':'', a.channel?'信道 '+a.channel+'，信号 '+a.rssi+' dBm':'',a.outputs?'画面更新 '+a.outputs.frames+' 帧，垂直同步 '+a.outputs.vsyncs+' 次，试听输出 '+a.outputs.tones_sent+' 次':'',a.outputs?.scan_starts!=null?'已送出首行 '+a.outputs.scan_starts+' 次，未见新首行的同步周期 '+a.outputs.scan_gaps+' 次':''].filter(Boolean).join(' · '));
+ showPartitions(a.assets);
+
+ $('device').textContent=a.ap;
+ $('netAp').textContent=a.ap||'—';
+ $('heroVer').textContent='v'+a.version;
+ $('heroSlot').textContent=(a.slot||'—')+(a.confirmed?' · 已确认':'');
+
+ const joined=a.ip&&a.ip!=='0.0.0.0';
+ $('heroNet').textContent=(joined?a.ip:'热点直连')+' · 运行 '+fmtUptime(a.uptime);
+
+ const readyPill=$('readyPill');
+ const errFlag=a.outputs?.panel_error||a.outputs?.audio_error||a.battery?.state==='critical';
+ const warnFlag=!a.ready||a.battery?.low||!!a.pending||a.outputs?.reef_ready===false;
+ readyPill.dataset.state=errFlag?'err':warnFlag?'warn':'ok';
+ $('ready').textContent=!a.ready?'初始化中':a.outputs?.panel_error?'屏幕异常':a.outputs?.audio_error?'音频异常':a.confirmed?'在线 · 已确认':'在线就绪';
+
+ // Dots on nav tabs
+ $('diagDot').hidden=!(a.battery?.low||a.battery?.state==='critical'||a.outputs?.panel_error||a.outputs?.audio_error);
+ $('diagDot').classList.toggle('err',!!(a.battery?.state==='critical'||a.outputs?.panel_error));
+ $('sysDot').hidden=!(a.pending||a.outputs?.reef_ready===false||a.resume);
+
+ // Hero Screen & BGM
+ const m=a.outputs;
+ if(m){
+  $('heroScreen').textContent=m.panel_error?'驱动异常':m.reef_ready===false?'缺动画包':m.backlight?(m.still?'静止对照':'亮屏播放'):'已休眠熄屏';
+  $('heroDutyTag').textContent=m.backlight?Math.round(m.duty_1024*100/1024)+'% 背光':'休眠';
+  $('heroOptics').textContent=(m.lens_mm===80?'满屏 480×480':m.lens_mm+' mm 开窗')+' · '+(m.bold?'加粗线条':'原始线条');
+  $('heroVolTag').textContent='音量 '+(m.volume??'—')+'%';
+  $('heroBgm').textContent=!(m.bgm_tracks>0)?'未加载':m.bgm_playing?'播放中':m.volume===0?'已静音':'已关闭';
+  $('heroBgmSub').textContent=!(m.bgm_tracks>0)?'可上传 bgm .aq 配乐包':m.bgm_playing?'第 '+(m.bgm_track||1)+' / '+m.bgm_tracks+' 首 · 随机轮播':m.bgm_tracks+' 首配乐待命';
+
+  fillKv('pipeGrid',[
+   ['目标帧率',(m.target_fps??'—')+' FPS'],
+   ['实测帧率',liveFps!=null?liveFps.toFixed(1)+' FPS':'采样中'],
+   ['实测背光',Math.round(m.duty_1024*100/1024)+'% ('+m.duty_1024+')'],
+   ['动画帧 / 跳帧',m.animation_frames+' / '+m.animation_skips],
+   ['单块峰值耗时',(m.max_fill_us??'—')+' μs'],
+   ['慢填充 (>650μs)',String(m.slow_blocks??0)],
+   ['扫描首行 / 间断',m.scan_starts+' / '+m.scan_gaps],
+   ['画面帧 / VSYNC',m.frames+' / '+m.vsyncs],
+   ['试听 / 低电提醒',m.tones_sent+' / '+(m.warnings_sent??0)]
+  ]);
+ }
+
+ fillKv('sysGrid',[
+  ['固件版本','v'+a.version+' ('+a.slot+')'],
+  ['构建指纹',a.build||'—'],
+  ['运行时间',fmtUptime(a.uptime)],
+  ['空闲内存',a.free_heap!=null?Math.round(a.free_heap/1024)+' KiB':'—'],
+  ['复位原因',resetNames[a.reset_reason]||('代码 '+a.reset_reason)],
+  ['Wi-Fi 发射上限',a.tx_limit_dbm!=null?a.tx_limit_dbm+' dBm':'—'],
+  ['路由器信号',a.channel?'CH '+a.channel+' · '+a.rssi+' dBm':'未连接'],
+  ['自身热点状态',a.ap_active===false?'已休眠省电':a.ap_auto?'广播中（空闲休眠）':'广播中（常开）'],
+  ['OTA 续传块',a.resume_block?Math.round(a.resume_block/1024)+' KiB':'32 KiB']
+ ]);
+
+ // Alerts
+ $('pendingBanner').hidden=!a.pending;
+ if(a.pending)$('pending').textContent='已校验 v'+a.pending+(a.pending_build?'（'+a.pending_build+'）':'')+'，请长按 SW1 约 2–3 秒松手关机后重新开机生效。';
+ $('reefBanner').hidden=!(m&&m.reef_ready===false);
+
+ // Wi-Fi & LAN
+ $('wifi').hidden=!a.via_ap;
+ $('lanOnlyNote').hidden=!!a.via_ap;
+ $('address').hidden=!joined;
+ $('addressEmpty').hidden=joined;
+ if(joined){$('address').textContent=$('address').href='http://'+a.ip+':8080/'}
  const apNote=a.ap_active===false?' · 自身热点已自动休眠省电':(a.ap_auto?' · 自身热点广播中（空闲 3 分钟休眠）':' · 自身热点常开');
- say('lan',joined?'已连接 '+(a.ssid||'局域网')+apNote:!a.configured?'尚未连接路由器':a.reason?'暂未连上，请核对 Wi-Fi 密码和信号，设备会重试（'+a.reason+'）':'正在连接路由器…');
- $('address').hidden=!joined;if(joined){$('address').textContent=$('address').href='http://'+a.ip+':8080/'}
- $('pending').hidden=!a.pending;if(a.pending)$('pending').textContent='已校验 '+a.pending+(a.pending_build?'（'+a.pending_build+'）':'')+'。请长按 SW1 约 3 秒再松手关机，重新开机后核对运行版本。';
- const rk=a.resume?.kind==='reef'?'动画包 ':a.resume?.kind==='bgm'?'音乐包 ':'固件 ';
- say('saved',a.resume?'已保存 '+rk+a.resume.version+' 的 '+Math.floor(a.resume.offset/1024)+' KiB（'+Math.floor(100*a.resume.offset/a.resume.size)+'%）。选择同一包可继续。':'');
- say('notice','');enable()
+ say('lan',joined?'已接入 '+(a.ssid||'局域网')+apNote:!a.configured?'尚未配置路由器 Wi-Fi':a.reason?'暂未连上路由器，请检查密码或 2.4 GHz 信号（错误码 '+a.reason+'）':'正在尝试连接路由器…',joined?'ok':'');
+
+ // OTA Resume
+ const rk=a.resume?.kind==='reef'?'动画包 ':a.resume?.kind==='bgm'?'配乐包 ':'固件 ';
+ const savedText=a.resume?'检测到断点：'+rk+'v'+a.resume.version+' 已写入 '+Math.floor(a.resume.offset/1024)+' KiB（'+Math.floor(100*a.resume.offset/a.resume.size)+'%），重选同一文件可续传。':'';
+ $('saved').textContent=savedText;
+ $('savedBox').hidden=!savedText;
+
+ say('notice','');
+ if(activeTab==='diag')drawChart();
+ enable();
 }
+
 async function refresh(){
  const stamp=lastStatus;
  const a=await api('status');
- if(!controlling&&lastStatus===stamp)show(a)
+ if(!controlling&&lastStatus===stamp)show(a);
 }
 
-$('scan').onclick=async()=>{busy=true;$('scan').disabled=true;say('connection','正在查找附近网络…');try{const a=await api('scan','');$('nets').length=1;for(const s of new Set(a))$('nets').add(new Option(s,s));say('connection','发现 '+($('nets').length-1)+' 个加密网络，可从列表选择。')}catch(e){say('connection',e.message,true)}finally{busy=false;$('scan').disabled=false;enable()}};
-$('nets').onchange=()=>{$('ssid').value=$('nets').value};
-$('join').onsubmit=async e=>{e.preventDefault();busy=true;try{await api('join',JSON.stringify({ssid:$('ssid').value,password:$('pwd').value}));say('connection','已发送，请查看上方连接状态。')}catch(e){say('connection',e.message,true)}finally{$('pwd').value='';busy=false}};
+/* ==================== WIFI PROVISIONING ==================== */
+$('scan').onclick=async()=>{
+ busy=true;$('scan').disabled=true;say('connection','正在扫描附近 2.4 GHz 加密网络…');
+ try{
+  const a=await api('scan','');
+  $('nets').length=1;
+  for(const s of new Set(a))$('nets').add(new Option(s,s));
+  say('connection','发现 '+($('nets').length-1)+' 个可用网络，请从下拉列表选择。','ok');
+ }catch(e){say('connection',e.message,true)}
+ finally{busy=false;$('scan').disabled=false;enable()}
+};
+$('nets').onchange=()=>{if($('nets').value)$('ssid').value=$('nets').value};
+$('join').onsubmit=async e=>{
+ e.preventDefault();busy=true;
+ try{
+  await api('join',JSON.stringify({ssid:$('ssid').value,password:$('pwd').value}));
+  say('connection','配置已下发，请留意上方局域网连接状态。','ok');
+  toast('Wi-Fi 配置已保存，正在连接…');
+ }catch(e){say('connection',e.message,true);toast(e.message,true)}
+ finally{$('pwd').value='';busy=false;enable()}
+};
+
+/* ==================== SIGNED LOCAL OTA ==================== */
+const dz=$('dropzone');
+['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('drag')}));
+['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('drag')}));
+dz.addEventListener('drop',e=>{
+ const f=e.dataTransfer?.files?.[0];
+ if(f){const dt=new DataTransfer();dt.items.add(f);$('file').files=dt.files;$('file').dispatchEvent(new Event('change'))}
+});
+
 $('power').onchange=enable;
 $('file').onchange=async()=>{
- valid=false;selectedRole=0;enable();say('result','');$('bar').hidden=true;const f=$('file').files[0];if(!f)return;
+ valid=false;selectedRole=0;enable();say('result','');$('progWrap').hidden=true;
+ const f=$('file').files[0];
+ if(!f){$('dropTitle').textContent='点击或拖入 .aq 升级包';$('dropSub').textContent='选择后将在本地校验 AQU1 包头与角色类型';say('package','');return}
+ $('dropTitle').textContent=f.name;
+ $('dropSub').textContent=(f.size/1048576).toFixed(2)+' MiB · 正在校验包头…';
  const h=new Uint8Array(await f.slice(0,81).arrayBuffer());
  const role=h[4];
- if(h.length!==81||String.fromCharCode(...h.slice(0,4))!=='AQU1'||![1,3,4].includes(role)||h[5]!==1||new DataView(h.buffer).getUint32(8,true)+81+h[80]!==f.size){say('package','请选择有效的鱼缸固件或资源 .aq 升级包。',true);return}
+ if(h.length!==81||String.fromCharCode(...h.slice(0,4))!=='AQU1'||![1,3,4].includes(role)||h[5]!==1||new DataView(h.buffer).getUint32(8,true)+81+h[80]!==f.size){
+  $('dropSub').textContent='文件格式校验未通过';
+  say('package','请选择有效的鱼缸固件或资源 .aq 升级包。',true);return;
+ }
  const v=new TextDecoder().decode(h.slice(12,44)).split('\0')[0];
  const tag=role===1?'固件包（需重启）':role===3?'动画资源包（即时生效）':'背景音乐包（即时生效）';
- say('package',tag+' · 版本 '+v+' · '+(f.size/1048576).toFixed(2)+' MiB');selectedRole=role;valid=true;enable()
+ $('dropSub').textContent=tag+' · v'+v+' · '+(f.size/1048576).toFixed(2)+' MiB';
+ say('package','已通过本地包头核验：'+tag+' v'+v+'（'+(f.size/1048576).toFixed(2)+' MiB）','ok');
+ selectedRole=role;valid=true;enable();
 };
-const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-function transfer(f,head,offset) {
+
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function setProgress(pct){
+ $('progWrap').hidden=false;
+ $('bar').value=pct;
+ $('barFill').style.width=Math.max(0,Math.min(100,pct))+'%';
+}
+function transfer(f,head,offset){
  return new Promise((resolve,reject)=>{
-  const xhr=new XMLHttpRequest(), size=f.size-head;
+  const xhr=new XMLHttpRequest(),size=f.size-head;
   xhr.open('POST','/api/ota');xhr.timeout=600000;
   xhr.setRequestHeader('X-Power','stable');
   xhr.setRequestHeader('X-OTA-Offset',String(offset));
   xhr.setRequestHeader('Content-Type','application/octet-stream');
-  $('bar').hidden=false;$('bar').value=offset*100/size;
+  setProgress(offset*100/size);
   xhr.upload.onprogress=ev=>{
    const n=Math.min(100,Math.floor(100*(offset+Math.max(0,ev.loaded-head))/size));
-   $('bar').value=n;say('result',n<100?(offset?'续传中 ':'上传中 ')+n+'%':'等待设备校验，请勿断电…')
+   setProgress(n);
+   say('result',n<100?(offset?'断点续传中 ':'上传中 ')+n+'%':'正在设备端校验签名与摘要，请勿断电…');
   };
   xhr.onload=()=>{
-   try{const decoded=JSON.parse(xhr.responseText);
+   try{
+    const decoded=JSON.parse(xhr.responseText);
     if(decoded.error==='interrupted')throw new TypeError('网络中断');
     const reply=check(decoded,xhr.status);
-    if(!reply.staged)throw Error('未收到写入确认');resolve(reply)
-   }catch(error){reject(error)}
+    if(!reply.staged)throw Error('未收到写入确认');
+    resolve(reply);
+   }catch(err){reject(err)}
   };
   xhr.onerror=xhr.ontimeout=()=>reject(new TypeError('网络中断'));
-  xhr.send(new Blob([f.slice(0,head),f.slice(head+offset)]))
- })
+  xhr.send(new Blob([f.slice(0,head),f.slice(head+offset)]));
+ });
 }
 $('ota').onsubmit=async e=>{
  e.preventDefault();if($('upload').disabled)return;
@@ -503,41 +1541,49 @@ $('ota').onsubmit=async e=>{
   for(let i=0;;i++){
    try{
     await refresh();
-    if(role===1&&state.pending){say('result','已有待启动固件版本，请核对上方版本号。');break}
+    if(role===1&&state.pending){say('result','已有待启动固件版本，请核对上方版本号。','warn');break}
     const saved=state.resume;
     const offset=saved&&saved.sha256===hex&&saved.size===f.size-head?saved.offset:0;
     if(!state.ready)throw Error('设备未就绪');
     if(state.battery?.ota_blocked)throw Error(errors.battery);
-    if(saved&&!offset&&!confirm('所选文件与已保存的断点不同。要放弃旧进度并重新开始吗？'))break;
+    if(saved&&!offset&&!confirm('所选文件与已保存的断点不同，要放弃旧进度并重新上传吗？'))break;
     const reply=await transfer(f,head,offset);
-    if(reply.applied){
-     say('result',(role===3?'动画资源包':'背景音乐包')+' 校验通过并已即时加载，无需重启！');
-    }else{
-     say('result','固件签名与镜像校验通过，等待手动重启。');
-    }
-    break
-   } catch(error){
-    if(!(error instanceof TypeError)||i>=4)throw error;
-    say('result','连接中断，等待重连后读取设备断点… 第 '+(i+1)+' 次');
-    await sleep([4000,8000,16000,24000][i])
+    setProgress(100);
+    const doneMsg=reply.applied?(role===3?'动画资源包':'背景音乐包')+' 校验通过并已即时生效，无需重启！':'固件签名与镜像校验通过，请长按 SW1 关机后重新开机生效。';
+    say('result',doneMsg,'ok');toast(doneMsg);
+    break;
+   }catch(err){
+    if(!(err instanceof TypeError)||i>=4)throw err;
+    say('result','连接中断，等待重连后自动读取设备断点… 第 '+(i+1)+' 次','warn');
+    await sleep([4000,8000,16000,24000][i]);
    }
   }
- }catch(error){say('result',error.message+' 可重选原文件继续。',true)}
- finally{
+ }catch(err){
+  const m=err.message+' 可重选原文件继续续传。';
+  say('result',m,true);toast(m,true);
+ }finally{
   for(const id of ['file','power','scan'])$(id).disabled=false;
   $('join').querySelector('button').disabled=false;
-  busy=false;$('power').checked=false;enable();refresh().catch(offline)
+  busy=false;$('power').checked=false;enable();refresh().catch(offline);
  }
 };
+
 function offline(){
- showBattery(null);$('ready').textContent='未连接';
- state.ready=false;enable();say('notice','状态未刷新，请检查当前 Wi-Fi。',true)
+ showBattery(null);
+ $('readyPill').dataset.state='err';
+ $('ready').textContent='未连接';
+ state.ready=false;enable();
+ say('notice','状态未刷新，请检查当前 Wi-Fi。',true);
+ toast('无法连接鱼缸，请检查局域网或设备热点',true);
 }
+window.addEventListener('resize',()=>{if(activeTab==='diag')drawChart()});
 refresh().catch(offline);
 setInterval(async()=>{
  if(busy||controlling||refreshing)return;
  refreshing=true;
- try{await refresh()}catch(e){offline()}
+ try{await refresh()}catch{offline()}
  finally{refreshing=false}
 },4000);
-</script></body></html>
+</script>
+</body>
+</html>
