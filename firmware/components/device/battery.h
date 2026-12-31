@@ -22,7 +22,11 @@ static inline unsigned battery_percent(int mv) {
 enum { BAT_WINDOW = 5, BAT_BURST = 12, BAT_OVERSAMPLE = 16, BAT_TRIM = 2,
        BAT_LOW_MV = 3600, BAT_RECOVER_MV = 3700,
        BAT_CRITICAL_MV = 3300, BAT_HOLD_MS = 20000, BAT_MAX_GAP_MS = 2500,
-       BAT_WARN_DELAY_MS = 15000, BAT_WARN_COOLDOWN_MS = 600000 };
+       BAT_WARN_DELAY_MS = 15000, BAT_WARN_REBOUND_MV = 20,
+       BAT_WARN_URGENT_MV = 3500,
+       BAT_WARN_COOLDOWN_MS = 120000, BAT_WARN_URGENT_MS = 60000,
+       BAT_DISPLAY_FALL_MS = 12000, BAT_DISPLAY_RISE_MS = 30000,
+       BAT_DISPLAY_RESET_MS = 10000 };
 
 // One group of ADC1 readings. pin_* is at GPIO3, not at the battery.
 typedef struct {
@@ -76,14 +80,15 @@ static inline void battery_reduce(BatteryBurst *g, int pin[BAT_BURST]) {
 }
 
 typedef struct {
-    int mv;  // zero means no trustworthy estimate
+    int mv;  // Five-sample terminal voltage for all protection decisions. Zero = unknown.
+    int estimate_mv;  // Smoothed voltage for the displayed percentage only.
     bool sampling, low, critical;
     uint32_t sampled_at, critical_since;
     BatteryBurst burst;
     const char *reason;
     unsigned groups, wide, rejected, valid;
     int window_min, window_max;
-    unsigned warn_wait_s, warn_cooldown_s;
+    unsigned warn_wait_s, warn_cooldown_s, warn_interval_s;
     bool warn_due;
 } BatteryStatus;
 
@@ -93,18 +98,55 @@ typedef struct {
     unsigned count, next;
     bool timing_warning, cooling;
     uint32_t warn_since, warn_started;
+    int32_t display_uv;
+    uint32_t last_valid_at;
 } BatteryMonitor;
 
-// The battery sampler owns both clocks. A rebound, an invalid reading or a
-// missed interval breaks qualification, never an existing cooldown.
+// The display follows the measured voltage, without assuming charger presence,
+// cell capacity or a fixed load drop. Slow the upward recovery after load removal.
+// Preserve sub-mV changes in the accumulator so a slow discharge cannot stall.
+static inline void battery_display_tick(BatteryMonitor *b, uint32_t now) {
+    BatteryStatus *s = &b->status;
+    uint32_t dt = now - b->last_valid_at;
+    int32_t target = s->mv * 1000;
+    if (!b->display_uv || dt >= BAT_DISPLAY_RESET_MS) {
+        b->display_uv = target;
+    } else {
+        // A short invalid interval contributes no extra weight to the next sample.
+        if (dt > BAT_MAX_GAP_MS) dt = 1000;
+        int32_t diff = target - b->display_uv;
+        uint32_t tau = diff < 0 ? BAT_DISPLAY_FALL_MS : BAT_DISPLAY_RISE_MS;
+        b->display_uv += (int32_t)((int64_t)diff * dt / (tau + dt));
+    }
+    b->last_valid_at = now;
+    // Don't keep displaying a high reserve after crossing a low-voltage boundary.
+    // Let the display recover gradually, independently of the 3.70 V safety latch.
+    int cap = s->mv <= BAT_CRITICAL_MV ? BAT_CRITICAL_MV :
+              s->mv <= BAT_WARN_URGENT_MV ? BAT_WARN_URGENT_MV :
+              s->mv <= BAT_LOW_MV ? BAT_LOW_MV : 4300;
+    if (b->display_uv > cap * 1000) b->display_uv = cap * 1000;
+    s->estimate_mv = (b->display_uv + 500) / 1000;
+}
+
+// Shorter intervals at severe low voltage still require a full minute between
+// accepted requests. Mute, output contention and noisy input never consume one.
+static inline unsigned battery_warning_interval_ms(int mv) {
+    return mv > 0 && mv <= BAT_WARN_URGENT_MV ? BAT_WARN_URGENT_MS : BAT_WARN_COOLDOWN_MS;
+}
+
 static inline void battery_warning_tick(BatteryMonitor *b, uint32_t now) {
     BatteryStatus *s = &b->status;
     uint32_t elapsed = now - b->warn_started;
+    unsigned interval = battery_warning_interval_ms(s->mv);
+    s->warn_interval_s = interval / 1000;
     if (elapsed >= BAT_WARN_COOLDOWN_MS) b->cooling = false;
-    s->warn_cooldown_s = b->cooling ? (BAT_WARN_COOLDOWN_MS - elapsed + 999)/1000 : 0;
+    s->warn_cooldown_s = b->cooling && elapsed < interval ? (interval - elapsed + 999) / 1000 : 0;
     s->warn_due = false;
     s->warn_wait_s = 0;
-    if (!s->low || s->sampling || s->mv > BAT_LOW_MV || s->mv <= BAT_CRITICAL_MV ||
+    // Enter at 3.60 V. Once counting, tolerate small rebounds from ADC noise
+    // or reduced load without repeatedly resetting the 15 s confirmation.
+    int limit = BAT_LOW_MV + (b->timing_warning ? BAT_WARN_REBOUND_MV : 0);
+    if (!s->low || s->sampling || s->mv > limit || s->mv <= BAT_CRITICAL_MV ||
         s->burst.cell_mv <= BAT_CRITICAL_MV || now - s->sampled_at > BAT_MAX_GAP_MS) {
         b->timing_warning = false;
         return;
@@ -117,15 +159,14 @@ static inline void battery_warning_tick(BatteryMonitor *b, uint32_t now) {
     if (elapsed < BAT_WARN_DELAY_MS)
         s->warn_wait_s = (BAT_WARN_DELAY_MS - elapsed + 999)/1000;
     else
-        s->warn_due = !b->cooling;
+        s->warn_due = !s->warn_cooldown_s;
 }
 
-// Called only after the audio task has accepted the cue. Busy or silent
-// output never consumes the reminder, and no queue of missed alerts builds up.
+// Called only after the audio task has accepted the cue.
 static inline void battery_warning_started(BatteryMonitor *b, uint32_t now) {
     b->cooling = true;
     b->warn_started = now;
-    b->status.warn_cooldown_s = BAT_WARN_COOLDOWN_MS/1000;
+    b->status.warn_cooldown_s = battery_warning_interval_ms(b->status.mv) / 1000;
     b->status.warn_due = false;
 }
 
@@ -135,6 +176,7 @@ static inline void battery_sample(BatteryMonitor *b, uint32_t now, int mv) {
     BatteryStatus *s = &b->status;
     if (now - s->sampled_at > BAT_MAX_GAP_MS) {
         b->count = b->next = 0;
+        b->display_uv = 0;
         s->critical = false;
         b->timing_warning = false;
     }
@@ -143,7 +185,7 @@ static inline void battery_sample(BatteryMonitor *b, uint32_t now, int mv) {
     b->next = (b->next + 1) % BAT_WINDOW;
     if (b->count < BAT_WINDOW) b->count++;
     s->sampling = b->count < BAT_WINDOW;
-    s->mv = 0;
+    s->mv = s->estimate_mv = 0;
     s->reason="sampling";
     s->valid=0;
     s->window_min=s->window_max=0;
@@ -166,6 +208,7 @@ static inline void battery_sample(BatteryMonitor *b, uint32_t now, int mv) {
     }
     s->reason="ok";
     s->mv = sorted[BAT_WINDOW/2];
+    battery_display_tick(b, now);
     if (s->mv <= BAT_LOW_MV) s->low = true;
     if (s->mv >= BAT_RECOVER_MV) s->low = false;
     if (s->mv <= BAT_CRITICAL_MV && mv <= BAT_CRITICAL_MV) {

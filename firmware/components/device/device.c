@@ -205,7 +205,7 @@ BatteryStatus device_battery(void) {
     BatteryStatus s = latest_battery;
     portEXIT_CRITICAL(&battery_lock);
     if (millis() - s.sampled_at > BAT_MAX_GAP_MS) {
-        s.mv = 0;
+        s.mv = s.estimate_mv = 0;
         s.critical = false;
         s.sampling = true;
         s.reason = "stale";

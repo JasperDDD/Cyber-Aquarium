@@ -363,13 +363,16 @@ static esp_err_t info(httpd_req_t *r, bool ap) {
                             b.critical ? "critical" : b.low ? "low" : "normal");
     if (b.mv) {
         cJSON_AddNumberToObject(battery, "mv", b.mv);
-        cJSON_AddNumberToObject(battery, "percent", battery_percent(b.mv));
+        cJSON_AddNumberToObject(battery, "estimate_mv", b.estimate_mv);
+        cJSON_AddNumberToObject(battery, "percent", battery_percent(b.estimate_mv));
     } else {
         cJSON_AddNullToObject(battery, "mv");
+        cJSON_AddNullToObject(battery, "estimate_mv");
         cJSON_AddNullToObject(battery, "percent");
     }
     cJSON_AddBoolToObject(battery, "low", b.low);
     cJSON_AddBoolToObject(battery, "ota_blocked", battery_ota_blocked(b));
+    cJSON_AddNumberToObject(battery, "warning_interval_s", b.warn_interval_s);
     cJSON_AddNumberToObject(battery, "warning_wait_s", b.warn_wait_s);
     cJSON_AddNumberToObject(battery, "warning_cooldown_s", b.warn_cooldown_s);
     cJSON_AddBoolToObject(battery, "warning_due", b.warn_due);
