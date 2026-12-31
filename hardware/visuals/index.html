@@ -90,7 +90,12 @@ button svg,a svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.7;str
 }
 .mode-switch button[aria-pressed="true"] .pill-meta{color:var(--ice);background:var(--ice-soft)}
 
-.top-right{display:flex;align-items:center;justify-content:flex-end;gap:14px}
+.top-right{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+.lang-pill{
+  font:600 11.5px/1 var(--font-mono);color:var(--sub);padding:5px 9px;
+  background:var(--canvas);min-height:28px;
+}
+.lang-pill:hover{color:var(--ink);background:#eaecef}
 .top-link{font-size:12.5px;font-weight:520;color:var(--sub);padding:5px 10px}
 .top-link:hover{color:var(--ink);background:var(--canvas)}
 .top-link svg{width:14px;height:14px;fill:currentColor;stroke:none}
@@ -485,6 +490,14 @@ ol#steps li::before{
   background:var(--canvas);color:var(--ink);
 }
 .pcb-dl-row button:hover{background:#e6e6eb}
+.pcb-sync-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pcb-sync-row #memory{text-align:left;min-width:0}
+.pcb-sync-row .sync-btns{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.pcb-sync-row button{
+  padding:3px 9px;border-radius:7px;background:var(--canvas);color:var(--sub);
+  font-size:11px;font-weight:550;min-height:24px;
+}
+.pcb-sync-row button:hover{color:var(--ink);background:#e6e6eb}
 #memory{font-size:11px;color:var(--muted);text-align:center}
 
 /* Toast */
@@ -672,7 +685,8 @@ ol#steps li::before{
     </nav>
 
     <div class="top-right">
-      <a class="license-pill" href="https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.zh-hans" target="_blank" rel="noopener">CC BY-NC-SA 4.0 · 非商用</a>
+      <button id="langBtn" class="lang-pill" type="button" title="Switch language / 切换中英文">EN</button>
+      <a class="license-pill" id="licTop" href="https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.zh-hans" target="_blank" rel="noopener">CC BY-NC-SA 4.0 · 非商用</a>
       <a class="top-link" href="https://github.com/JasperDDD/Cyber-Aquarium" target="_blank" rel="noopener" aria-label="GitHub 开源仓库">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.56-.29-5.25-1.28-5.25-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.41-5.27 5.69.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
         <span class="gh-label">GitHub</span>
@@ -944,14 +958,21 @@ ol#steps li::before{
 
       <div class="pcb-foot">
         <div class="pcb-dl-row">
-          <button data-file="bom">一键 BOM ↓</button>
-          <button data-file="detail">位号明细 ↓</button>
-          <button data-file="gerber">Gerber ↓</button>
+          <button data-file="bom" id="dlBom">一键 BOM ↓</button>
+          <button data-file="detail" id="dlDetail">位号明细 ↓</button>
+          <button data-file="gerber" id="dlGerber">Gerber ↓</button>
         </div>
-        <div id="memory">焊接进度自动保存在本机浏览器 · 焊接前请断开 USB 与电池</div>
+        <div class="pcb-sync-row">
+          <div id="memory">进度存本机 · 焊前断 USB/电池</div>
+          <div class="sync-btns">
+            <button type="button" id="exportProgress" title="导出已焊器件 JSON 备份">导出进度</button>
+            <button type="button" id="importProgressBtn" title="从 JSON 文件恢复焊接进度">导入</button>
+            <input type="file" id="importProgress" accept=".json,application/json" hidden>
+          </div>
+        </div>
         <div class="sheet-license">
-          <span>背面已镜像 · USB-C 朝下</span>
-          <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.zh-hans" target="_blank" rel="noopener">CC BY-NC-SA 4.0 · 非商用</a>
+          <span id="pcbFootMirror">背面已镜像 · USB-C 朝下</span>
+          <a id="licPcb" href="https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.zh-hans" target="_blank" rel="noopener">CC BY-NC-SA 4.0 · 非商用</a>
         </div>
       </div>
     </aside>
@@ -1934,7 +1955,7 @@ const tips={
   D1:'1 脚为阴极、2 脚为阳极，贴装前仔细核对丝印极性。',
   D2:'色带端为 1 脚（连接 LED_A），2 脚连接 LED_SW。'
 };
-const side=f=>f==='F'?'正面':'背面';
+const side=f=>lang==='en'?(f==='F'?'Front':'Back'):(f==='F'?'正面':'背面');
 let layer='F',current=ref('J1'),mag=1,cx=35,cy=39.7,tags=false,copper=false,faceFilter='ALL';
 const key='cyber-aquarium-solder',done=new Set();
 function memoryWarning(){$('memory').textContent='当前浏览器未开放本地存储，焊接进度仅本次打开有效。'}
@@ -2071,8 +2092,8 @@ function matches(){
 
 function list(){
   const rows=matches(),box=$('list'),before=box.scrollTop;box.replaceChildren();
-  const faceDesc=faceFilter==='ALL'?'两面':side(faceFilter);
-  $('results').textContent=faceDesc+'共 '+rows.length+' 个位号';
+  const faceDesc=lang==='en'?(faceFilter==='ALL'?'All':side(faceFilter)):(faceFilter==='ALL'?'两面':side(faceFilter));
+  $('results').textContent=lang==='en'?rows.length+' parts ('+faceDesc+')':faceDesc+'共 '+rows.length+' 个位号';
   $('clearSearch').hidden=!$('search').value;
   for(const p of rows){
     const row=document.createElement('div');
@@ -2113,7 +2134,7 @@ function reveal(){
 
 function updateProgressUI(){
   const pct=Math.round(done.size*100/Math.max(1,components.length));
-  $('count').textContent='已焊 '+done.size+' / '+components.length;
+  $('count').textContent=(lang==='en'?'Soldered ':'已焊 ')+done.size+' / '+components.length;
   $('navCount').textContent=done.size+'/'+components.length;
   $('soldered').max=components.length;$('soldered').value=done.size;
   $('progressFill').style.width=pct+'%';
@@ -2132,7 +2153,7 @@ function boardDraw(){
   if(p.code){
     const ml=document.createElement('div');ml.className='pcb-meta-row';
     const md=document.createElement('span');md.className='pcb-model';md.textContent=p.model||p.value;
-    const cp=document.createElement('button');cp.className='code-copy';cp.type='button';cp.textContent=p.code+' 复制';
+    const cp=document.createElement('button');cp.className='code-copy';cp.type='button';cp.textContent=p.code+(lang==='en'?' Copy':' 复制');
     cp.onclick=async()=>{
       try{await navigator.clipboard.writeText(p.code);showToast('已复制立创编号 '+p.code)}
       catch{showToast('立创编号：'+p.code)}
@@ -2161,9 +2182,11 @@ function boardDraw(){
   }
 
   const isDone=done.has(p.ref);
-  const checkText=!p.code?'无需焊接':isDone?'已焊 ✓（撤销）':'标记已焊';
+  const checkText=lang==='en'
+    ?(!p.code?'No Solder':isDone?'Soldered ✓ (Undo)':'Mark Soldered')
+    :(!p.code?'无需焊接':isDone?'已焊 ✓（撤销）':'标记已焊');
   for(const btn of [$('check'),$('mobCheckBtn')]){
-    btn.textContent=btn===$('mobCheckBtn')&&isDone?'已焊 ✓':checkText;
+    btn.textContent=btn===$('mobCheckBtn')&&isDone?(lang==='en'?'Done ✓':'已焊 ✓'):checkText;
     btn.disabled=!p.code;
     btn.classList.toggle('done-state',Boolean(p.code&&isDone));
   }
@@ -2171,7 +2194,9 @@ function boardDraw(){
   const entries=Object.entries(p.pins);
   if(p.ref==='J4')entries.sort(([a],[b])=>(Number(b)||0)-(Number(a)||0));
   $('pinTable').hidden=!entries.length;$('pinFile').hidden=p.ref!=='J4';
-  $('pinTitle').textContent=p.ref==='J4'?'D395 屏脚与座脚对照（40P）':'引脚与网络 · '+entries.length+' 脚';
+  $('pinTitle').textContent=lang==='en'
+    ?(p.ref==='J4'?'D395 LCD 40P Pinout':'Pins & Nets · '+entries.length)
+    :(p.ref==='J4'?'D395 屏脚与座脚对照（40P）':'引脚与网络 · '+entries.length+' 脚');
   $('pins').replaceChildren();
   for(const [k,v] of entries){
     const row=document.createElement('div'),pin=document.createElement('dt'),net=document.createElement('dd');
@@ -2293,6 +2318,86 @@ async function makePlots(side){
   }
 }
 
+/* Soldering Progress Export / Import + Lightweight Bilingual UI (ZH / EN) */
+const langKey='cyber-aquarium-lang';
+let lang='zh';
+try{if(localStorage.getItem(langKey)==='en')lang='en'}catch{}
+
+function applyLang(next){
+  lang=next==='en'?'en':'zh';
+  try{localStorage.setItem(langKey,lang)}catch{}
+  document.documentElement.lang=lang==='en'?'en':'zh-CN';
+  const en=lang==='en';
+  $('langBtn').textContent=en?'中文':'EN';
+  document.querySelector('.brand-title h1').textContent=en?'Cyber Aquarium':'赛博鱼缸';
+  document.querySelector('.brand-title span').textContent=en?'Interactive 3D Assembly & PCB Soldering Lab':'Cyber Aquarium · 桌面全息生态硬件指南';
+  $('showCase').textContent=en?'3D Assembly':'3D 装配';
+  $('showPcb').firstChild.textContent=en?'PCB Solder':'PCB 焊接';
+  $('licTop').textContent=en?'CC BY-NC-SA 4.0 · Non-Commercial':'CC BY-NC-SA 4.0 · 非商用';
+  $('licPcb').textContent=en?'CC BY-NC-SA 4.0 · NC':'CC BY-NC-SA 4.0 · 非商用';
+  $('finishBtn').textContent=en?'Eng Color':'工程色';
+  $('calloutBtn').textContent=en?'Labels':'标注';
+  $('glass').textContent=en?'Prism':'棱镜';
+  $('home').textContent=en?'Reset':'复位';
+  $('full').textContent=en?'Full':'全屏';
+  $('fixBtn').textContent=en?'Fixing':'固定位置';
+  $('camToggle').textContent=en?'View ▾':'视角 ▾';
+  const navTx=en?['Full','Explode','Base','Trial','Cut','Key']:['整机','拆装','底壳','试片','剖面','电源键'];
+  [...$('nav').children].forEach((b,i)=>{if(navTx[i])b.textContent=navTx[i]});
+  const viewTx=en?['Iso','Front','Back','Left','Top','Bottom']:['立体','正面','背面','左侧','顶视','底面'];
+  [...$('views').children].forEach((b,i)=>{if(viewTx[i])b.textContent=viewTx[i]});
+  const tabTx=en?['Specs','Steps','Downloads']:['规格概览','装配指引','下载清单'];
+  [...$('caseTabs').children].forEach((b,i)=>{if(tabTx[i])b.textContent=tabTx[i]});
+  $('trial').textContent=en?'Download Trial Fit Pack ↓':'下载锁点与按键试片 ↓';
+  $('guideFile').textContent=en?'Download B3 Guide STL ↓':'单独下载 B3 导套 STL ↓';
+  const facesTx=en?['Front','Back']:['正面','背面'];
+  [...$('faces').children].forEach((b,i)=>{if(facesTx[i])b.textContent=facesTx[i]});
+  $('tags').textContent=en?'Refs':'位号';
+  $('copper').textContent=en?'Copper':'铜层';
+  $('large').textContent=en?'Full':'全屏';
+  $('fit').textContent=en?'Fit':'复位';
+  $('focus').textContent=en?'Zoom to Part':'放大定位';
+  $('search').placeholder=en?'Search ref, model, value or LCSC C-code…':'搜索位号、型号、参数或立创 C 编号…';
+  const ffTx=en?['All','F','B']:['两面','正','背'];
+  [...$('faceFilter').children].forEach((b,i)=>{if(ffTx[i])b.textContent=ffTx[i]});
+  const todoLbl=$('todo').parentElement;
+  if(todoLbl&&todoLbl.lastChild)todoLbl.lastChild.textContent=en?'Unmarked':'只看未焊';
+  $('dlBom').textContent=en?'LCSC BOM ↓':'一键 BOM ↓';
+  $('dlDetail').textContent=en?'Detailed ↓':'位号明细 ↓';
+  $('exportProgress').textContent=en?'Export JSON':'导出进度';
+  $('importProgressBtn').textContent=en?'Import':'导入';
+  const quickTx=en?{J1:'USB-C',J2:'Battery J2',J4:'LCD J4',J5:'Speaker',J6:'NTC',SW1:'Power'}:{J1:'USB-C',J2:'电池 J2',J4:'屏幕 J4',J5:'扬声器',J6:'温感',SW1:'电源键'};
+  document.querySelectorAll('[data-jump]').forEach(b=>{if(quickTx[b.dataset.jump])b.textContent=quickTx[b.dataset.jump]});
+  $('package').textContent=en?'Download '+size+' mm Enclosure Pack':'下载 '+size+' mm 外壳打印包';
+  $('locateBoard').textContent=en?'Open PCB Soldering Lab →':'查看 PCB 主板焊接图 →';
+  $('memory').textContent=en?'Saved locally · Disconnect USB & battery':'进度存本机 · 焊前断 USB/电池';
+  $('pcbFootMirror').textContent=en?'Back mirrored · USB-C down':'背面已镜像 · USB-C 朝下';
+  if(window.ready){updateProgressUI();if(!$('pcbPane').hidden)boardDraw()}
+}
+$('langBtn').onclick=()=>{applyLang(lang==='en'?'zh':'en');showToast(lang==='en'?'Switched to English UI':'已切换为中文界面')};
+
+$('exportProgress').onclick=()=>{
+  const payload={app:'cyber-aquarium',version:1,exportedAt:new Date().toISOString(),total:components.length,soldered:[...done].sort()};
+  save(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),'cyber-aquarium-solder-progress.json');
+  showToast(lang==='en'?'Exported '+done.size+'/'+components.length+' soldered parts':'已导出 '+done.size+' / '+components.length+' 颗焊接进度');
+};
+$('importProgressBtn').onclick=()=>$('importProgress').click();
+$('importProgress').onchange=async e=>{
+  const file=e.target.files?.[0];e.target.value='';if(!file)return;
+  try{
+    const parsed=JSON.parse(await file.text());
+    const arr=Array.isArray(parsed)?parsed:Array.isArray(parsed?.soldered)?parsed.soldered:null;
+    if(!arr)throw Error('invalid');
+    done.clear();
+    for(const id of arr)if(typeof id==='string'&&ref(id)?.code)done.add(id);
+    try{localStorage.setItem(key,JSON.stringify([...done]))}catch{memoryWarning()}
+    boardDraw();
+    showToast(lang==='en'?'Restored '+done.size+'/'+components.length+' soldered parts':'已恢复 '+done.size+' / '+components.length+' 颗器件焊接进度');
+  }catch{
+    showToast(lang==='en'?'Invalid progress JSON file':'无法读取进度文件，请选择导出的 JSON 备份');
+  }
+};
+
 async function init(){
   await Promise.all([...Object.keys(layouts),'captest',...Object.keys(models)].map(async k=>{
     const data=await unpack(files[k]||models[k]);
@@ -2301,6 +2406,7 @@ async function init(){
   }));
   mesh('guideprint',cache.get('guide'));
   await Promise.all(['F','B'].map(makePlots));
+  applyLang(lang);
   updateProgressUI();
   $('status').hidden=true;
   choose(0,false,true);

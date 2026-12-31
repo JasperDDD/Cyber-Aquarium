@@ -96,9 +96,10 @@ code{font:500 12.5px/1.4 var(--mono);background:var(--bg);padding:2px 6px;border
 
 .top-right{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 .status-pill{
-  display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;
+  display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 11px;border-radius:999px;
   background:var(--bg);font-size:12.5px;font-weight:560;color:var(--sub);
 }
+.status-pill:hover{filter:brightness(.96)}
 .status-pill .dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0}
 .status-pill[data-state="ok"]{background:var(--ok-soft);color:var(--ok)}
 .status-pill[data-state="ok"] .dot{background:var(--ok)}
@@ -502,7 +503,7 @@ footer{
    <button type="button" role="tab" id="tabSystem" data-tab="system" aria-selected="false">网络与升级<span class="nav-dot" id="sysDot" hidden></span></button>
   </nav>
   <div class="top-right">
-   <span class="status-pill" id="readyPill" data-state="warn"><span class="dot"></span><span id="ready">连接中</span></span>
+   <button type="button" class="status-pill" id="readyPill" data-state="warn" title="点击立即刷新设备状态"><span class="dot"></span><span id="ready">连接中</span></button>
    <button type="button" class="quick-power" id="quickLight" disabled>唤醒亮屏</button>
   </div>
  </div>
@@ -510,6 +511,10 @@ footer{
 
 <main>
  <div class="alerts" id="alerts">
+  <div class="banner info" id="apGuideBanner" hidden>
+   <div><b>首次配网提示</b><span>当前正通过鱼缸自身热点直连，尚未连接路由器 Wi-Fi。</span></div>
+   <button type="button" class="banner-act" data-jump="system">前往配置 Wi-Fi</button>
+  </div>
   <div class="banner" id="pendingBanner" hidden>
    <div><b>待重启生效</b><span id="pending"></span></div>
   </div>
@@ -963,6 +968,7 @@ function switchTab(name){
   if(btn)btn.setAttribute('aria-selected',String(k===name));
  }
  if(name==='diag')drawChart();
+ if($('apGuideBanner'))$('apGuideBanner').hidden=!(state.via_ap&&!state.configured&&name!=='system');
 }
 document.querySelectorAll('.nav-pills button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 document.querySelectorAll('[data-jump]').forEach(el=>el.onclick=()=>switchTab(el.dataset.jump));
@@ -1422,6 +1428,7 @@ function show(a,isPoll=true){
  ]);
 
  // Alerts
+ $('apGuideBanner').hidden=!(a.via_ap&&!a.configured&&activeTab!=='system');
  $('pendingBanner').hidden=!a.pending;
  if(a.pending)$('pending').textContent='已校验 v'+a.pending+(a.pending_build?'（'+a.pending_build+'）':'')+'，请长按 SW1 约 2–3 秒松手关机后重新开机生效。';
  $('reefBanner').hidden=!(m&&m.reef_ready===false);
@@ -1483,6 +1490,12 @@ dz.addEventListener('drop',e=>{
  if(f){const dt=new DataTransfer();dt.items.add(f);$('file').files=dt.files;$('file').dispatchEvent(new Event('change'))}
 });
 
+function cmpVer(a,b){
+ const pa=String(a||'').split('.').map(Number),pb=String(b||'').split('.').map(Number);
+ if(pa.length!==3||pb.length!==3||pa.some(Number.isNaN)||pb.some(Number.isNaN))return null;
+ for(let i=0;i<3;i++)if(pa[i]!==pb[i])return pa[i]-pb[i];
+ return 0;
+}
 $('power').onchange=enable;
 $('file').onchange=async()=>{
  valid=false;selectedRole=0;enable();say('result','');$('progWrap').hidden=true;
@@ -1497,9 +1510,18 @@ $('file').onchange=async()=>{
   say('package','请选择有效的鱼缸固件或资源 .aq 升级包。',true);return;
  }
  const v=new TextDecoder().decode(h.slice(12,44)).split('\0')[0];
+ const mb=(f.size/1048576).toFixed(2);
+ if(role===1&&state.version){
+  const diff=cmpVer(v,state.version);
+  if(diff!==null&&diff<=0){
+   $('dropSub').textContent='固件版本 v'+v+' 不高于当前版本 v'+state.version;
+   say('package','当前设备已运行 v'+state.version+'，固件包仅支持升级到更高版本（所选为 v'+v+'）。',true);return;
+  }
+ }
  const tag=role===1?'固件包（需重启）':role===3?'动画资源包（即时生效）':'背景音乐包（即时生效）';
- $('dropSub').textContent=tag+' · v'+v+' · '+(f.size/1048576).toFixed(2)+' MiB';
- say('package','已通过本地包头核验：'+tag+' v'+v+'（'+(f.size/1048576).toFixed(2)+' MiB）','ok');
+ const verLabel=role===1&&state.version?'v'+state.version+' → v'+v:'v'+v;
+ $('dropSub').textContent=tag+' · '+verLabel+' · '+mb+' MiB';
+ say('package','已通过本地包头核验：'+tag+' '+verLabel+'（'+mb+' MiB）','ok');
  selectedRole=role;valid=true;enable();
 };
 
@@ -1576,11 +1598,32 @@ $('ota').onsubmit=async e=>{
 function offline(){
  showBattery(null);
  $('readyPill').dataset.state='err';
- $('ready').textContent='未连接';
+ $('ready').textContent='未连接 · 重试';
  state.ready=false;enable();
  say('notice','状态未刷新，请检查当前 Wi-Fi。',true);
  toast('无法连接鱼缸，请检查局域网或设备热点',true);
 }
+async function manualRefresh(){
+ if(busy||controlling||refreshing)return;
+ refreshing=true;
+ $('readyPill').dataset.state='warn';
+ $('ready').textContent='刷新中…';
+ try{await refresh();toast('已同步最新设备状态')}catch{offline()}
+ finally{refreshing=false}
+}
+$('readyPill').onclick=manualRefresh;
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&!busy&&!controlling&&!refreshing){
+  refreshing=true;
+  refresh().catch(offline).finally(()=>{refreshing=false});
+ }
+});
+window.addEventListener('online',()=>{
+ if(!busy&&!controlling&&!refreshing){
+  refreshing=true;
+  refresh().catch(offline).finally(()=>{refreshing=false});
+ }
+});
 window.addEventListener('resize',()=>{if(activeTab==='diag')drawChart()});
 refresh().catch(offline);
 setInterval(async()=>{
