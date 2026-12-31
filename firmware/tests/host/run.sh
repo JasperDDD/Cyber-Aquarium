@@ -31,4 +31,15 @@ gcc -std=c11 -Wall -Wextra -Werror -O2 -fsanitize=address,undefined -no-pie \
  tests/host/assets_test.c -o "$tmp/assets"
 "$tmp/assets"
 
+# Provide the ESP-IDF include names for the in-memory flash adapter.
+mkdir -p "$tmp/include/mbedtls" "$tmp/include/freertos"
+for header in esp_partition.h esp_log.h mbedtls/sha256.h freertos/FreeRTOS.h freertos/task.h \
+              esp_http_server.h esp_netif.h device.h; do
+    touch "$tmp/include/$header"
+done
+gcc -std=c11 -Wall -Wextra -Werror -O2 -fsanitize=address,undefined -no-pie \
+ -DESP_PLATFORM -I"$tmp/include" -Icomponents/device/include tests/host/asset_flash_test.c \
+ -lcrypto -o "$tmp/flash"
+"$tmp/flash"
+
 python3 -m unittest tests/host/local_ota.py -v

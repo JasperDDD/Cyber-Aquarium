@@ -331,7 +331,7 @@ static bool init_aqd56(ReefPlayer *p, const uint8_t *data, size_t size) {
 }
 
 bool reef_init(ReefPlayer *p, const uint8_t *data, size_t size) {
-    if (!p || !data || size < HEADER || size > 0x700000) return false;
+    if (!p || !data || size < HEADER || size > AQD_MAX_BYTES) return false;
     if (memcmp(data, "AQD5", 4) == 0 || memcmp(data, "AQD6", 4) == 0)
         return init_aqd56(p, data, size);
     if (memcmp(data, "AQD4", 4) ||

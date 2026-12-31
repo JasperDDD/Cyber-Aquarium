@@ -1,13 +1,9 @@
 # Name,     Type, SubType, Offset,   Size,     Flags
-# 16 MiB ESP32-S3 split layout for tank:
-# - nvs / otadata / phy_init stay at EXACT legacy offsets so Wi-Fi/admin settings survive USB migration!
-# - ota_0 / ota_1: 2.0 MiB each (~1.05 MiB pure code -> ~970 KiB free, ~18s Wi-Fi OTA!)
-# - reef: 6.0 MiB (0x410000, 64 KiB MMU-aligned) for animation packs (4 KiB AQA1 header + reef.rle)
-# - bgm:  5.94 MiB (0xa10000, 64 KiB MMU-aligned) for QOA music packs (4 KiB AQA1 header + bgm.qoa)
+# 16 MiB ESP32-S3. USB migration keeps NVS and both OTA app offsets.
+# assets: two 4 KiB indexes + one 4 KiB recovery record, then reef -> free <- bgm.
 nvs,        data, nvs,     0x9000,   0x4000,
 otadata,    data, ota,     0xd000,   0x2000,
 phy_init,   data, phy,     0xf000,   0x1000,
 ota_0,      app,  ota_0,   0x10000,  0x200000,
 ota_1,      app,  ota_1,   0x210000, 0x200000,
-reef,       data, 0x80,    0x410000, 0x600000,
-bgm,        data, 0x81,    0xa10000, 0x5f0000,
+assets,     data, 0x06,    0x410000, 0xbf0000,

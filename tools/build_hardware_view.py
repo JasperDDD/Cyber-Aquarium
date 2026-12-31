@@ -32,7 +32,12 @@ PRINT = {
 
 
 def packed(data):
-    return base64.b64encode(gzip.compress(data, compresslevel=9, mtime=0)).decode()
+    # Python 3.11/3.12 的 gzip.compress(mtime=0) 会写入平台相关的 OS 字节。
+    # GzipFile 固定写入 0xff，保留 --check 对完整压缩数据的逐字节比较。
+    buf = io.BytesIO()
+    with gzip.GzipFile(fileobj=buf, mode="wb", compresslevel=9, mtime=0) as stream:
+        stream.write(data)
+    return base64.b64encode(buf.getvalue()).decode()
 
 
 def compact_stl(data):

@@ -788,7 +788,7 @@ footer{
      <div class="card-head">
       <div class="card-title">
        <span class="icon-box accent"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span>
-       <div><h2>独立资源存储</h2><small>动画与配乐独立分区，支持免重启热更新</small></div>
+       <div><h2>共享资源存储</h2><small id="poolInfo">动画与配乐共享空间，可分别热更新</small></div>
       </div>
      </div>
      <div class="part-list" id="partList"></div>
@@ -951,7 +951,10 @@ const errors={
  battery:'电量偏低或仍在采样，暂不能升级。',
  power:'请确认供电稳定。',
  pending:'已有待启动版本，请先长按关机再开机。',
- partition:'当前分区表未包含独立资源分区，请先执行一次 USB 分区迁移。',
+ partition:'找不到共享资源区，请检查 USB 分区表。',
+ layout:'固件与设备的分区布局不符，旧设备需先通过 USB 迁移。',
+ capacity:'超过可用容量，请先缩小另一份资源。',
+ recovery:'请接稳电源并重启以恢复资源。仍失败时请用完整 USB 包重刷。',
  header:'升级包格式或长度错误。',
  role:'该升级包不适用于鱼缸。',
  signature:'签名无效，请核对签名密钥。',
@@ -1316,12 +1319,14 @@ function showBattery(b){
  }
 }
 
+const mib=n=>(n/1048576).toFixed(2)+' MiB';
 function showPartitions(assets){
+ $('poolInfo').textContent=assets?.total?'可用总量 '+mib(assets.total)+' · 空闲 '+mib(assets.free):'共享资源区不可用';
  const list=$('partList');list.textContent='';
  if(!assets){say('assetState','');return}
  const items=[
-  ['动画资源分区 (reef)',assets.reef],
-  ['背景音乐分区 (bgm)',assets.bgm]
+  ['动画 (reef)',assets.reef],
+  ['配乐 (bgm)',assets.bgm]
  ];
  for(const [label,x] of items){
   const wrap=document.createElement('div');wrap.className='part-item';
@@ -1329,16 +1334,16 @@ function showPartitions(assets){
   const name=document.createElement('b');name.textContent=label;
   const badge=document.createElement('span');
   badge.className='part-badge'+(x?.valid?'':' warn');
-  badge.textContent=!x?.present?'未分区':x.valid?'v'+x.version+' 已挂载':'未安装';
+  badge.textContent=!x?.present?'未分区':x.valid?'v'+x.version+' 已挂载':x.allocated?'校验失败':'未安装';
   top.append(name,badge);
   const bar=document.createElement('div');bar.className='part-bar';
   const fill=document.createElement('span');
-  const pct=x?.capacity?Math.min(100,Math.round((x.bytes||0)*100/x.capacity)):0;
-  fill.style.width=(x?.valid?pct:0)+'%';
+  const pct=assets.total?Math.min(100,Math.round((x?.allocated||0)*100/assets.total)):0;
+  fill.style.width=pct+'%';
   bar.appendChild(fill);
   const meta=document.createElement('div');meta.className='part-meta';
   const s1=document.createElement('span');
-  s1.textContent=x?.capacity?((x.bytes||0)/1048576).toFixed(2)+' / '+(x.capacity/1048576).toFixed(2)+' MiB ('+pct+'%)':'无独立分区';
+  s1.textContent=x?.present?'占用 '+mib(x.allocated)+' · 可替换至 '+mib(x.capacity):'无共享分区';
   const s2=document.createElement('span');
   s2.textContent=x?.sha?'SHA '+x.sha:'—';
   meta.append(s1,s2);
@@ -1536,6 +1541,20 @@ $('join').onsubmit=async e=>{
 
 /* ==================== SIGNED LOCAL OTA ==================== */
 const dz=$('dropzone');
+const kinds={1:'app',3:'reef',4:'bgm'};
+const inPlaceWarning='原位更新，旧资源会先失效，中断后请用同一文件续传';
+function uploadPlan(role,size){
+ if(state.layout!=='pool-16mb-v2')throw Error(errors.layout);
+ if(role===1){
+  if(size<1024||size>2097152)throw Error('固件必须能装入 2 MiB 的 OTA 槽。');
+  return '';
+ }
+ const asset=state.assets?.[kinds[role]];
+ if(!asset?.present)throw Error(errors.partition);
+ if(size<16||size>asset.capacity)throw Error(errors.capacity+' 当前上限 '+asset.capacity+' 字节。');
+ if(!asset.allocated)return '首次写入';
+ return size<=asset.staged_max?'校验通过后替换':inPlaceWarning;
+}
 ['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('drag')}));
 ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('drag')}));
 dz.addEventListener('drop',e=>{
@@ -1558,10 +1577,15 @@ $('file').onchange=async()=>{
  $('dropSub').textContent=(f.size/1048576).toFixed(2)+' MiB · 正在校验包头…';
  const h=new Uint8Array(await f.slice(0,81).arrayBuffer());
  const role=h[4];
- if(h.length!==81||String.fromCharCode(...h.slice(0,4))!=='AQU1'||![1,3,4].includes(role)||h[5]!==1||new DataView(h.buffer).getUint32(8,true)+81+h[80]!==f.size){
+ if(h.length!==81||String.fromCharCode(...h.slice(0,4))!=='AQU1'||![1,3,4].includes(role)||h[80]<8||h[80]>72||new DataView(h.buffer).getUint32(8,true)+81+h[80]!==f.size){
   $('dropSub').textContent='文件格式校验未通过';
   say('package','请选择有效的鱼缸固件或资源 .aq 升级包。',true);return;
  }
+ let plan;
+ try{
+  if(h[5]!==(role===1?2:1))throw Error(errors.layout);
+  plan=uploadPlan(role,f.size-81-h[80]);
+ }catch(err){$('dropSub').textContent='无法上传';say('package',err.message,true);return}
  const v=new TextDecoder().decode(h.slice(12,44)).split('\0')[0];
  const mb=(f.size/1048576).toFixed(2);
  if(role===1&&state.version){
@@ -1574,7 +1598,7 @@ $('file').onchange=async()=>{
  const tag=role===1?'固件包（需重启）':role===3?'动画资源包（即时生效）':'背景音乐包（即时生效）';
  const verLabel=role===1&&state.version?'v'+state.version+' → v'+v:'v'+v;
  $('dropSub').textContent=tag+' · '+verLabel+' · '+mb+' MiB';
- say('package','已通过本地包头核验：'+tag+' '+verLabel+'（'+mb+' MiB）','ok');
+ say('package','已通过本地包头核验 · '+tag+' '+verLabel+(plan?' · '+plan:''),plan===inPlaceWarning?'warn':'ok');
  selectedRole=role;valid=true;enable();
 };
 
@@ -1587,7 +1611,7 @@ function setProgress(pct){
 function transfer(f,head,offset){
  return new Promise((resolve,reject)=>{
   const xhr=new XMLHttpRequest(),size=f.size-head;
-  xhr.open('POST','/api/ota');xhr.timeout=600000;
+  xhr.open('POST','/api/ota');xhr.timeout=900000;
   xhr.setRequestHeader('X-Power','stable');
   xhr.setRequestHeader('X-OTA-Offset',String(offset));
   xhr.setRequestHeader('Content-Type','application/octet-stream');
@@ -1618,16 +1642,25 @@ $('ota').onsubmit=async e=>{
  try{
   const h=new Uint8Array(await f.slice(0,81).arrayBuffer()),head=81+h[80],role=h[4];
   const hex=Array.from(h.slice(44,76),b=>b.toString(16).padStart(2,'0')).join('');
+  const version=new TextDecoder().decode(h.slice(12,44)).split('\0')[0];
   for(let i=0;;i++){
    try{
     await refresh();
     if(role===1&&state.pending){say('result','已有待启动固件版本，请核对上方版本号。','warn');break}
     const saved=state.resume;
-    const offset=saved&&saved.sha256===hex&&saved.size===f.size-head?saved.offset:0;
+    const size=f.size-head,plan=uploadPlan(role,size);
+    const current=state.assets?.[kinds[role]];
+    if(current?.valid&&current.sha===hex.slice(0,16)&&current.version===version&&current.bytes===size){
+     setProgress(100);say('result','已确认设备加载了相同资源，无需重复写入。','ok');break;
+    }
+    const offset=saved&&saved.kind===kinds[role]&&saved.version===version&&saved.sha256===hex&&saved.size===size?saved.offset:0;
+    if(offset&&(!Number.isInteger(offset)||offset<0||offset>=size||offset%32768))throw Error(errors.offset);
     if(!state.ready)throw Error('设备未就绪');
     if(state.battery?.ota_blocked)throw Error(errors.battery);
     if(saved&&!offset&&!confirm('所选文件与已保存的断点不同，要放弃旧进度并重新上传吗？'))break;
+    if(plan===inPlaceWarning&&!confirm(plan+'。确认继续吗？'))break;
     const reply=await transfer(f,head,offset);
+    if(reply.kind!==kinds[role]||(role!==1&&!reply.applied))throw Error('未确认资源生效');
     setProgress(100);
     const doneMsg=reply.applied?(role===3?'动画资源包':'背景音乐包')+' 校验通过并已即时生效，无需重启！':'固件签名与镜像校验通过，请长按 SW1 关机后重新开机生效。';
     say('result',doneMsg,'ok');toast(doneMsg);
@@ -1639,7 +1672,7 @@ $('ota').onsubmit=async e=>{
    }
   }
  }catch(err){
-  const m=err.message+' 可重选原文件继续续传。';
+  const m=err.message;
   say('result',m,true);toast(m,true);
  }finally{
   for(const id of ['file','power','scan'])$(id).disabled=false;

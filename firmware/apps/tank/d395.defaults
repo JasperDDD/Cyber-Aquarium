@@ -1,5 +1,5 @@
 # Used by the local OTA tank build with the D395 connected.
-# Split 16 MiB Flash: 2 MiB x2 dual OTA app slots + 6 MiB reef + 5.94 MiB bgm partitions.
+# 16 MiB: two 2 MiB OTA slots and one 0xBF0000 shared asset pool.
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="../../partitions/partitions-tank-assets.csv"
 CONFIG_SPIRAM_SPEED_80M=y
 CONFIG_ESP32S3_DATA_CACHE_64KB=y

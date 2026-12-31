@@ -3,6 +3,7 @@
 // fixed view, resume, and cycle wrap.
 #include "../../apps/tank/main/reef_scan.h"
 #include "../../apps/tank/main/display_check.h"
+#include "../../components/device/include/tank_assets.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,7 +43,8 @@ int main(int argc, char **argv) {
     FILE *f = fopen(argv[1], "rb");
     assert(f && fseek(f, 0, SEEK_END) == 0);
     long size = ftell(f);
-    assert(size > 0 && size <= 0x700000);
+    _Static_assert((unsigned)AQD_MAX_BYTES == ASSET_CAPACITY, "decoder and pool sizes differ");
+    assert(size > 0 && size <= ASSET_CAPACITY);
     rewind(f);
     uint8_t *data = malloc(size);
     assert(data && fread(data, 1, size, f) == (size_t)size);

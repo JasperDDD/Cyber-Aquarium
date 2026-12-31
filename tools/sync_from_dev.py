@@ -9,10 +9,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 # 新文件须先人工审阅，再加入清单。禁止从上游递归复制目录。
 SOURCES = (
     "apps/tank/bootloader_components/tank_hold/CMakeLists.txt",
-    "apps/tank/main/display_check.h",
     "apps/tank/main/reef_scan.c",
     "apps/tank/main/reef_scan.h",
-    "apps/tank/main/duo/aqd5_lz4.h",
     "apps/tank/main/duo/reef.h",
     "apps/tank/main/duo/reef_clips.h",
     "apps/tank/main/duo/reef_pet.h",
@@ -24,11 +22,7 @@ SOURCES = (
     "components/aquarium_power/key.h",
     "components/aquarium_power/power.c",
     "components/aquarium_power/test/key_test.c",
-    "components/device/assets.c",
-    "components/device/battery.h",
     "components/device/include/tank_settings.h",
-    "tests/host/assets_test.c",
-    "tests/host/duo_test.c",
 )
 BLOCKED = re.compile(
     r"bai[t]|bmi[-_ ]?\d{3}|饵|esp_now|radio_[rt]x|pour_|angle_sample|"

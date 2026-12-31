@@ -39,6 +39,7 @@ static esp_err_t (*output_command)(OutputCommand, unsigned);
 static OutputStatus (*output_status)(void);
 static void (*asset_prepare_cb)(uint8_t role);
 static bool (*asset_reload_cb)(uint8_t role);
+static bool (*asset_validate_cb)(uint8_t, const uint8_t *, size_t);
 static const char *TAG = "local";
 extern const char page_gz[] asm("_binary_aq_html_gz_start");
 extern const char page_gz_end[] asm("_binary_aq_html_gz_end");
@@ -48,9 +49,15 @@ void local_outputs(esp_err_t (*command)(OutputCommand, unsigned), OutputStatus (
     output_status = status_fn;
 }
 
-void local_asset_hooks(void (*prepare)(uint8_t role), bool (*reload)(uint8_t role)) {
+void local_asset_hooks(void (*prepare)(uint8_t role), bool (*reload)(uint8_t role),
+                       bool (*validate)(uint8_t, const uint8_t *, size_t)) {
     asset_prepare_cb = prepare;
     asset_reload_cb = reload;
+    asset_validate_cb = validate;
+}
+
+bool local_asset_validate(uint8_t role, const uint8_t *data, size_t size) {
+    return asset_validate_cb && asset_validate_cb(role, data, size);
 }
 
 void local_asset_prepare(uint8_t role) {
@@ -309,14 +316,15 @@ static esp_err_t login(httpd_req_t *r) {
 
 bool checkpoint_read(OtaCheckpoint *cp) {
     size_t n = sizeof(*cp);
-    return nvs_get_blob(store, "ota_progress", cp, &n) == ESP_OK && n == sizeof(*cp) &&
+    return nvs_get_blob(store, "ota_pool_v2", cp, &n) == ESP_OK && n == sizeof(*cp) &&
+           (cp->role == ASSET_ROLE_APP || cp->role == ASSET_ROLE_REEF || cp->role == ASSET_ROLE_BGM) &&
            cp->offset > 0 && cp->offset < cp->length && cp->offset % OTA_CHECKPOINT_SIZE == 0 &&
            cp->version[31] == 0;
 }
 
 bool checkpoint_save(const OtaCheckpoint *cp) {
-    esp_err_t err = cp ? nvs_set_blob(store, "ota_progress", cp, sizeof(*cp)) :
-                        nvs_erase_key(store, "ota_progress");
+    esp_err_t err = cp ? nvs_set_blob(store, "ota_pool_v2", cp, sizeof(*cp)) :
+                        nvs_erase_key(store, "ota_pool_v2");
     if (!cp && err == ESP_ERR_NVS_NOT_FOUND) return true;
     return err == ESP_OK && nvs_commit(store) == ESP_OK;
 }
@@ -440,7 +448,10 @@ static esp_err_t info(httpd_req_t *r, bool ap) {
         cJSON_AddNumberToObject(media, "bgm_tracks", s.bgm_tracks);
         cJSON_AddBoolToObject(media, "reef_ready", s.reef_ready);
     }
+    const esp_partition_t *pool = tank_asset_partition();
+    cJSON_AddStringToObject(obj, "layout", pool ? "pool-16mb-v2" : "unknown");
     cJSON *assets = cJSON_AddObjectToObject(obj, "assets");
+    uint32_t free_bytes = pool ? ASSET_CAPACITY : 0;
     const struct { const char *name; uint8_t role; } kinds[2] = {
         {"reef", ASSET_ROLE_REEF}, {"bgm", ASSET_ROLE_BGM}
     };
@@ -450,27 +461,30 @@ static esp_err_t info(httpd_req_t *r, bool ap) {
         cJSON_AddBoolToObject(entry, "present", ai.present);
         cJSON_AddBoolToObject(entry, "valid", ai.valid);
         cJSON_AddNumberToObject(entry, "bytes", ai.bytes);
+        free_bytes -= ai.allocated;
         cJSON_AddNumberToObject(entry, "capacity", ai.capacity);
+        cJSON_AddNumberToObject(entry, "allocated", ai.allocated);
+        cJSON_AddNumberToObject(entry, "staged_max", ai.staged_max);
         if (ai.valid) {
             cJSON_AddStringToObject(entry, "version", ai.version);
             cJSON_AddStringToObject(entry, "sha", ai.sha_short);
         }
     }
+    cJSON_AddNumberToObject(assets, "total", pool ? ASSET_CAPACITY : 0);
+    cJSON_AddNumberToObject(assets, "free", free_bytes);
     OtaCheckpoint cp;
     const esp_partition_t *next = esp_ota_get_next_update_partition(NULL);
-    const esp_partition_t *reef_part = tank_asset_partition(ASSET_ROLE_REEF);
-    const esp_partition_t *bgm_part = tank_asset_partition(ASSET_ROLE_BGM);
     const char *resume_kind = NULL;
     if (checkpoint_read(&cp)) {
-        if (run && boot && next && run->address == boot->address &&
+        AssetPlan plan;
+        if (cp.role == ASSET_ROLE_APP && run && boot && next && run->address == boot->address &&
             cp.slot == next->address && cp.length <= next->size) {
             resume_kind = "app";
-        } else if (reef_part && cp.slot == reef_part->address &&
-                   cp.length <= reef_part->size - ASSET_PAYLOAD_OFFSET) {
-            resume_kind = "reef";
-        } else if (bgm_part && cp.slot == bgm_part->address &&
-                   cp.length <= bgm_part->size - ASSET_PAYLOAD_OFFSET) {
-            resume_kind = "bgm";
+        } else if (pool && (cp.role == ASSET_ROLE_REEF || cp.role == ASSET_ROLE_BGM) &&
+                   !tank_asset_committed(cp.role, cp.length, cp.version, cp.digest) &&
+                   tank_asset_plan(cp.role, cp.length, &plan) && cp.slot == pool->address + plan.write &&
+                   (plan.write != plan.data || !tank_asset_status(cp.role).allocated)) {
+            resume_kind = cp.role == ASSET_ROLE_REEF ? "reef" : "bgm";
         }
     }
     if (resume_kind) {
