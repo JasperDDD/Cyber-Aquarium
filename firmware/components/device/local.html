@@ -429,6 +429,14 @@ output:empty{display:none}
 .inline-note.warn{background:var(--warn-soft);border-color:rgba(180,83,9,.2);color:var(--warn)}
 .inline-note.info{background:var(--ice-soft);border-color:rgba(0,113,227,.2);color:var(--ice)}
 
+#onlineCard .card-head{flex-wrap:wrap;gap:10px;margin-bottom:12px}
+#onlineCard .inline-note{margin:12px 0 0;overflow-wrap:anywhere}
+#onlineCard .ack-box{margin:12px 0}
+#onlineNotes{white-space:pre-line;overflow-wrap:anywhere;font-size:13px;color:var(--sub);margin-top:8px}
+.online-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--sub)}
+.online-row input{vertical-align:middle;width:16px;height:16px;accent-color:var(--ice);margin:0 5px 2px 0}
+#onlineID{font:500 12px var(--mono);user-select:all;overflow-wrap:anywhere}
+#onlineCard .prog-wrap{margin-bottom:4px}
 /* Floating Toast */
 .toast{
   position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0));
@@ -835,6 +843,26 @@ footer{
  <!-- ==================== TAB 3: NETWORK & OTA ==================== -->
  <div id="paneSystem" hidden>
   <div class="cols-eq">
+   <div class="stack">
+   <section class="card" id="onlineCard" hidden>
+    <div class="card-head">
+     <div class="card-title">
+      <span class="icon-box accent"><svg viewBox="0 0 24 24"><path d="M8 18H6a5 5 0 0 1-.5-10A7 7 0 0 1 19 9a4.5 4.5 0 0 1-1 9h-2M12 10v11m-4-4 4 4 4-4"/></svg></span>
+      <div><h2>在线固件更新</h2><small id="onlineVersion"></small></div>
+     </div>
+     <button type="button" class="btn-soft" id="onlineCheck" disabled>检查更新</button>
+    </div>
+    <div class="online-row"><label><input type="checkbox" id="onlineAuto">联网后每 6 小时检查</label><small id="onlineAge"></small></div>
+    <div class="inline-note" id="onlineState" role="status"></div>
+    <div id="onlineNotes" hidden></div>
+    <div class="prog-wrap" id="onlineProgress" hidden><div class="prog-bar"><span id="onlineBar"></span></div></div>
+    <div id="onlineActions" hidden>
+     <label class="ack-box"><input type="checkbox" id="onlinePower"><span>已接稳 USB 电源。安装期间保持熄屏，待校验成功后手动重启。</span></label>
+     <button type="button" class="btn-primary btn-full" id="onlineInstall" disabled>下载并安装</button>
+    </div>
+    <output id="onlineResult" aria-live="polite"></output>
+    <div class="online-row"><span>设备 ID</span><code id="onlineID" title="选择后复制，用于指定设备更新"></code></div>
+   </section>
    <!-- OTA Upgrade -->
    <section class="card" id="upgrade">
     <div class="card-head">
@@ -880,6 +908,8 @@ footer{
     </div>
     <output id="result" aria-live="polite"></output>
    </section>
+
+   </div>
 
    <!-- Network & Wi-Fi -->
    <div class="stack">
@@ -944,6 +974,16 @@ const errors={
  output_busy:'请先休眠熄屏并等待音频空闲后再试。',
  output_failed:'设备未完成输出，请检查状态。',
  command:'无法识别这项操作。',
+ offline:'请先为鱼缸配置可访问互联网的 Wi-Fi。',
+ clock:'网络校时未成功，请检查路由器或稍后重试。',
+ network:'无法安全连接更新源，请检查网络后重试。',
+ unpublished:'更新源尚未发布清单，可继续使用本地升级。',
+ missing:'未找到对应版本的发布文件。',
+ target:'该固件只适用于指定设备，请核对设备 ID。',
+ manifest:'清单格式错误或超过容量限制。',
+ changed:'发布内容已变化，请重新检查并确认版本。',
+ range:'服务器返回的续传范围或文件长度不符。',
+ memory:'在线更新暂不可用，请重启或使用本地升级。',
  offset:'断点已变化，请刷新后继续。',
  prefix:'已写入的数据校验失败，断点已清除，请重新上传。',
  checkpoint:'无法保存进度，请检查存储空间。',
@@ -1150,8 +1190,21 @@ for(const b of levels)b.onclick=()=>adjust(Number(b.dataset.volume));
 
 /* ==================== STATE & CONTROLS ==================== */
 function enable(){
- const blocked=busy||controlling||!state.ready||!!state.pending;
- const uploadBlocked=busy||controlling||!state.ready||(selectedRole===1&&!!state.pending);
+ const r=state.remote;
+ const installing=r?.state==='installing';
+ const checking=r?.state==='checking';
+ const blocked=busy||controlling||!state.ready||!!state.pending||installing;
+ const unavailable=blocked||checking||!r||r.state==='disabled';
+ $('scan').disabled=busy||installing;
+ $('join').querySelector('button').disabled=busy||installing;
+ $('onlineCheck').disabled=unavailable||!r?.connected;
+ $('onlineAuto').disabled=unavailable;
+ $('onlinePower').disabled=unavailable||!!state.battery?.ota_blocked;
+ const active=state.outputs?.backlight||state.outputs?.audio_active;
+ $('onlineInstall').disabled=unavailable||!r?.connected||r.state!=='available'||state.battery?.ota_blocked||active||!$('onlinePower').checked;
+ $('onlineInstall').textContent=active?'请先熄屏并停止音频':state.battery?.ota_blocked?'等待电池状态恢复':'下载并安装';
+
+ const uploadBlocked=busy||controlling||!state.ready||installing||(selectedRole===1&&!!state.pending);
  $('upload').disabled=uploadBlocked||state.battery?.ota_blocked||!valid||!$('power').checked;
  const m=state.outputs;
  $('outputs').hidden=!m;
@@ -1430,6 +1483,7 @@ function show(a,isPoll=true){
  state=a;lastStatus=nowMs;
  showBattery(a.battery);
  showPartitions(a.assets);
+ showRemote(a);
 
  $('device').textContent=a.ap;
  $('netAp').textContent=a.ap||'—';
@@ -1448,7 +1502,7 @@ function show(a,isPoll=true){
  // Dots on nav tabs
  $('diagDot').hidden=!(a.battery?.low||a.battery?.state==='critical'||a.outputs?.panel_error||a.outputs?.audio_error);
  $('diagDot').classList.toggle('err',!!(a.battery?.state==='critical'||a.outputs?.panel_error));
- $('sysDot').hidden=!(a.pending||a.outputs?.reef_ready===false||a.resume);
+ $('sysDot').hidden=!(a.remote?.state==='available'||a.pending||a.outputs?.reef_ready===false||a.resume);
 
  // Hero Screen & BGM
  const m=a.outputs;
@@ -1543,6 +1597,62 @@ $('join').onsubmit=async e=>{
 const dz=$('dropzone');
 const kinds={1:'app',3:'reef',4:'bgm'};
 const inPlaceWarning='原位更新，旧资源会先失效，中断后请用同一文件续传';
+function showRemote(a){
+ const r=a.remote;
+ $('onlineCard').hidden=!r;
+ if(!r)return;
+ const install=r.state==='installing', available=r.state==='available'&&!a.pending;
+ const pct=r.size?Math.min(100,Math.floor((r.received||0)*100/r.size)):0;
+ const label={
+  idle:r.automatic?'等待自动检查，发现新版后由你确认安装。':'自动检查已关闭，仍可手动检查。',
+  checking:'正在检查并验证签名清单…',
+  available:(r.targeted?'本机专用':'通用固件')+' · v'+r.version+' · '+mib(r.size),
+  current:'当前版本已是最新可用版本。',
+  unassigned:'这次发布没有适用于本机的固件。',
+  installing:pct===100?'正在校验固件，请勿断电…':'正在下载并写入 '+pct+'%，请勿断电。',
+  staged:'已验证并暂存。长按 SW1 关机，重新开机后确认版本。',
+  disabled:errors.memory,
+  error:errors[r.error]||'更新失败，请重新检查。'
+ };
+ $('onlineVersion').textContent='当前 v'+a.version+' · GitHub Releases';
+ $('onlineID').textContent=r.device_id||'不可用';
+ $('onlineAuto').checked=!!r.automatic;
+ $('onlineAge').textContent=r.age==null?'':r.age<60?'刚刚检查':'上次检查 '+Math.floor(r.age/60)+' 分钟前';
+ $('onlineState').className='inline-note'+(r.state==='error'?' warn':available||install?' info':'');
+ $('onlineState').textContent=a.pending?'已有待启动固件，请手动重启。':!r.connected&&!install?errors.offline:label[r.state]||'';
+ $('onlineNotes').hidden=!available||!r.notes;
+ $('onlineNotes').textContent=r.notes||'';
+ $('onlineProgress').hidden=!install;
+ $('onlineBar').style.width=pct+'%';
+ if(!available||!r.connected||a.battery?.ota_blocked||$('onlinePower').dataset.offer!==r.offer)$('onlinePower').checked=false;
+ $('onlinePower').dataset.offer=r.offer||'';
+ $('onlineActions').hidden=!available||!r.connected;
+}
+async function remoteCommand(cmd){
+ if(busy||controlling)return;
+ const headers={'Content-Type':'application/octet-stream'};
+ if(cmd==='install'){
+  if($('onlineInstall').disabled)return;
+  if(state.resume&&!confirm('若断点属于其他升级包，开始写入时会放弃原进度。确认继续吗？'))return;
+  headers['X-Power']='stable';
+  headers['X-OTA-Offer']=state.remote.offer;
+  $('onlinePower').checked=false;
+ }
+ busy=true;enable();say('onlineResult','');
+ try{
+  const r=await fetch('/api/online',{method:'POST',headers,body:cmd});
+  if(!check(await r.json(),r.status).accepted)throw Error('设备未接受请求');
+  await refresh();
+ }catch(err){
+  $('onlineAuto').checked=!!state.remote?.automatic;
+  say('onlineResult',err.message,true);
+ }finally{busy=false;enable()}
+}
+$('onlineCheck').onclick=()=>remoteCommand('check');
+$('onlineAuto').onchange=()=>remoteCommand($('onlineAuto').checked?'auto_on':'auto_off');
+$('onlinePower').onchange=enable;
+$('onlineInstall').onclick=()=>remoteCommand('install');
+
 function uploadPlan(role,size){
  if(state.layout!=='pool-16mb-v2')throw Error(errors.layout);
  if(role===1){
@@ -1576,14 +1686,15 @@ $('file').onchange=async()=>{
  $('dropTitle').textContent=f.name;
  $('dropSub').textContent=(f.size/1048576).toFixed(2)+' MiB · 正在校验包头…';
  const h=new Uint8Array(await f.slice(0,81).arrayBuffer());
- const role=h[4];
- if(h.length!==81||String.fromCharCode(...h.slice(0,4))!=='AQU1'||![1,3,4].includes(role)||h[80]<8||h[80]>72||new DataView(h.buffer).getUint32(8,true)+81+h[80]!==f.size){
+ const role=h[4],targeted=role===1&&h[5]===3;
+ const der=h[80]-(targeted?16:0);
+ if(h.length!==81||String.fromCharCode(...h.slice(0,4))!=='AQU1'||![1,3,4].includes(role)||der<8||der>72||new DataView(h.buffer).getUint32(8,true)+81+h[80]!==f.size){
   $('dropSub').textContent='文件格式校验未通过';
   say('package','请选择有效的鱼缸固件或资源 .aq 升级包。',true);return;
  }
  let plan;
  try{
-  if(h[5]!==(role===1?2:1))throw Error(errors.layout);
+  if(!targeted&&h[5]!==(role===1?2:1))throw Error(errors.layout);
   plan=uploadPlan(role,f.size-81-h[80]);
  }catch(err){$('dropSub').textContent='无法上传';say('package',err.message,true);return}
  const v=new TextDecoder().decode(h.slice(12,44)).split('\0')[0];
@@ -1595,7 +1706,7 @@ $('file').onchange=async()=>{
    say('package','当前设备已运行 v'+state.version+'，固件包仅支持升级到更高版本（所选为 v'+v+'）。',true);return;
   }
  }
- const tag=role===1?'固件包（需重启）':role===3?'动画资源包（即时生效）':'背景音乐包（即时生效）';
+ const tag=targeted?'定向固件（设备端核对 ID）':role===1?'固件包（需重启）':role===3?'动画资源包（即时生效）':'背景音乐包（即时生效）';
  const verLabel=role===1&&state.version?'v'+state.version+' → v'+v:'v'+v;
  $('dropSub').textContent=tag+' · '+verLabel+' · '+mb+' MiB';
  say('package','已通过本地包头核验 · '+tag+' '+verLabel+(plan?' · '+plan:''),plan===inPlaceWarning?'warn':'ok');

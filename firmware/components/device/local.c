@@ -1,6 +1,7 @@
-// Local management for one tank. No forwarding, cloud service or remote package URL.
+// Local management for one tank. Outbound OTA uses fixed origins, never a URL from the browser.
 #include "device.h"
 #include "local.h"
+#include "online.h"
 #include "tank_assets.h"
 #include "cJSON.h"
 #include "esp_app_desc.h"
@@ -150,6 +151,10 @@ void local_radio(esp_netif_t *sta, const uint8_t *mac) {
     n = sizeof(station);
     if (nvs_get_blob(store, "station", &station, &n) == ESP_OK && n == sizeof(station) &&
         station.ssid[0]) set_station(&station);
+}
+
+bool local_connected(void) {
+    return online;
 }
 
 void local_poll(void) {
@@ -362,6 +367,7 @@ static esp_err_t info(httpd_req_t *r, bool ap) {
     cJSON_AddBoolToObject(obj, "ap_active", ap_active);
     cJSON_AddBoolToObject(obj, "ap_auto", device_settings().ap_auto != 0);
     cJSON_AddBoolToObject(obj, "ready", device_is_ready());
+    online_status(obj, online);
     cJSON_AddBoolToObject(obj, "configured", configured);
     cJSON_AddNumberToObject(obj, "reason", reason);
     cJSON_AddNumberToObject(obj, "uptime", millis()/1000);
@@ -584,6 +590,21 @@ static bool parse_light_duty(const char *value, unsigned *out) {
     return true;
 }
 
+// Shared by local uploads and the outbound HTTPS worker. A successful
+// caller owns maintenance until local_web_end(), even on transport errors.
+const char *local_ota_begin(void) {
+    if (battery_ota_blocked(device_battery())) return "battery";
+    if (!local_web_begin()) return "busy";
+    if (output_status) {
+        OutputStatus s = output_status();
+        if (s.light_on || s.audio_active || s.drawing || s.reading) {
+            local_web_end();
+            return "output_busy";
+        }
+    }
+    return NULL;
+}
+
 static esp_err_t request(httpd_req_t *r) {
     esp_netif_t *net = incoming(r);
     if (!net) return reply(r, "403 Forbidden", "{\"error\":\"subnet\"}");
@@ -666,20 +687,24 @@ static esp_err_t request(httpd_req_t *r) {
     if (!strcmp(r->uri, "/api/logout")) {
         return reply(r, "200 OK", "{}");
     }
-    if (!strcmp(r->uri, "/api/ota")) {
-        char ack[12];
-        if (httpd_req_get_hdr_value_str(r, "X-Power", ack, sizeof(ack)) != ESP_OK || strcmp(ack, "stable"))
-            return reply(r, "400 Bad Request", "{\"error\":\"power\"}");
-        if (battery_ota_blocked(device_battery()))
-            return reply(r, "409 Conflict", "{\"error\":\"battery\"}");
-        if (!local_web_begin()) return reply(r, "409 Conflict", "{\"error\":\"busy\"}");
-        if (output_status) {
-            OutputStatus s = output_status();
-            if (s.light_on || s.audio_active || s.drawing || s.reading) {
-                local_web_end();
-                return reply(r, "409 Conflict", "{\"error\":\"output_busy\"}");
-            }
+    bool remote = !strcmp(r->uri, "/api/online");
+    if (remote || !strcmp(r->uri, "/api/ota")) {
+        char action[16], ack[12], file[17] = {0};
+        if (remote && !read_body(r, action, sizeof(action)))
+            return reply(r, "400 Bad Request", "{\"error\":\"command\"}");
+        if (!remote || !strcmp(action, "install")) {
+            if (httpd_req_get_hdr_value_str(r, "X-Power", ack, sizeof(ack)) != ESP_OK || strcmp(ack, "stable"))
+                return reply(r, "400 Bad Request", "{\"error\":\"power\"}");
+            if (remote && httpd_req_get_hdr_value_str(r, "X-OTA-Offer", file, sizeof(file)) != ESP_OK)
+                return reply(r, "400 Bad Request", "{\"error\":\"changed\"}");
         }
+        const char *failure = remote ? online_request(action, file) : local_ota_begin();
+        if (failure) {
+            char buf[64];
+            snprintf(buf, sizeof(buf), "{\"error\":\"%s\"}", failure);
+            return reply(r, "409 Conflict", buf);
+        }
+        if (remote) return reply(r, "200 OK", "{\"accepted\":true}");
         uint8_t role = 0;
         bool applied = false;
         const char *err = local_install(r, &role, &applied);
@@ -698,6 +723,7 @@ static esp_err_t request(httpd_req_t *r) {
         return reply(r, "200 OK", ok_buf);
     }
     if (net != ap_if) return reply(r, "403 Forbidden", "{\"error\":\"ap_only\"}");
+    if (device_maintenance()) return reply(r, "409 Conflict", "{\"error\":\"busy\"}");
     if (!strcmp(r->uri, "/api/scan")) return scan(r);
     if (!strcmp(r->uri, "/api/join")) return join(r);
     return reply(r, "404 Not Found", "{}");
@@ -705,7 +731,7 @@ static esp_err_t request(httpd_req_t *r) {
 
 bool local_start(void) {
     static const char *urls[] = {"/", "/api/status", "/api/login", "/api/logout", "/api/scan",
-                                 "/api/join", "/api/ota", "/api/control"};
+                                 "/api/join", "/api/ota", "/api/control", "/api/online"};
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.max_uri_handlers = sizeof(urls)/sizeof(urls[0]);
     cfg.server_port = PORT;
@@ -714,6 +740,7 @@ bool local_start(void) {
     cfg.stack_size = 6144;
     cfg.recv_wait_timeout = 30;
     cfg.lru_purge_enable = true;
+    online_start(store);
     esp_err_t err = httpd_start(&server, &cfg);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Local server start failed: %s", esp_err_to_name(err));

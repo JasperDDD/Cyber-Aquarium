@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import zipfile
 import tempfile
@@ -44,6 +45,7 @@ class LocalOTA(unittest.TestCase):
         priv = self.root / "test.pem"
         priv.write_bytes(self.key.private_bytes(ser.Encoding.PEM, ser.PrivateFormat.PKCS8, ser.NoEncryption()))
         priv.chmod(0o600)
+        os.link(priv, self.root / "signing.pem")
         self.file = self.root / "test.aq"
         app = make_synthetic_tank_app("2.0.0", self.der)
         ota.sign_app(app, "2.0.0", priv, self.file)
@@ -387,6 +389,80 @@ class LocalOTA(unittest.TestCase):
                 out.writestr("manifest.json", json.dumps(manifest))
         with self.assertRaisesRegex(ValueError, "地址"):
             ota.verify_usb(wrong)
+
+    def online_feed(self, mixed=False):
+        default = None
+        if mixed:
+            default = self.root / "default.aq"
+            ota.sign_app(make_synthetic_tank_app("2.1.0", self.der), "2.1.0", self.root / "test.pem", default)
+        with patch.object(ota, "KEYS", self.root):
+            return ota.make_feed(default, ["00"*16+"="+str(self.file)], "测试升级", self.root / "feed")
+
+    def run_policy(self, path, expected):
+        if os.environ.get("AQ_ONLINE_TEST"):
+            subprocess.run([os.environ["AQ_ONLINE_TEST"], self.root / "public.der", path, expected], check=True)
+
+    def test_online_target_only(self):
+        path = self.online_feed()
+        file = ota.verify_feed(path, self.der, "00"*16)
+        self.assertIsNone(ota.verify_feed(path, self.der, "aa"*16))
+        self.run_policy(path, file.stem[5:] + "-only")
+        data = file.read_bytes()
+        self.assertEqual(data[5], 3)
+        self.assertEqual(ota.check_package(data, self.der, "00"*16), (1, "2.0.0"))
+        with self.assertRaisesRegex(ValueError, "不适用于"):
+            ota.check_package(data, self.der, "aa"*16)
+        fake = data[:81] + ota.target_tag("aa"*16) + data[97:]
+        with self.assertRaises(InvalidSignature):
+            ota.check_package(fake, self.der, "aa"*16)
+        # A locally uploaded copy must not go to a different device.
+        old = dict(ap="Aquarium-TEST", layout=ota.LAYOUT, ready=True, version="1.6.0",
+                   slot="ota_0", remote=dict(device_id="aa"*16))
+        with patch.object(ota, "KEYS", self.root), patch.object(
+                ota, "call", side_effect=[dict(token="t"), old, {}]) as call:
+            with self.assertRaisesRegex(ValueError, "指定设备"):
+                ota.contact("192.168.4.1", file)
+            self.assertNotIn("ota", [c.args[1] for c in call.call_args_list])
+
+    def test_online_priority_and_tamper(self):
+        path = self.online_feed(True)
+        target = ota.verify_feed(path, self.der, "00"*16)
+        default = ota.verify_feed(path, self.der, "aa"*16)
+        self.assertEqual((target.parent.name, default.parent.name), ("v2.0.0", "v2.1.0"))
+        self.run_policy(path, target.stem[5:])
+        snapshot = path.read_bytes()
+        manifest = json.loads(snapshot)["manifest"]
+        manifest["packages"].reverse()
+        path.write_bytes(ota.feed_bytes(manifest, self.key))
+        self.run_policy(path, target.stem[5:])
+        path.write_bytes(snapshot.replace(b"aquarium_tank", b"unknown_model"))
+        with self.assertRaises(InvalidSignature):
+            ota.verify_feed(path, self.der)
+        self.run_policy(path, "reject")
+        manifest["layout"] = "old"
+        path.write_bytes(ota.feed_bytes(manifest, self.key))
+        self.run_policy(path, "reject")
+        manifest["layout"] = ota.LAYOUT
+        manifest["packages"] *= 2
+        path.write_bytes(ota.feed_bytes(manifest, self.key))
+        self.run_policy(path, "reject")
+        path.write_bytes(snapshot)
+        target.write_bytes(default.read_bytes())
+        with self.assertRaisesRegex(ValueError, "文件与清单不符"):
+            ota.verify_feed(path, self.der)
+
+    def test_online_publication_limits(self):
+        target = "ab"*16+"="+str(self.file)
+        music = self.root / "bgm.aq"
+        ota.sign_asset(ota.ROLE_BGM, b"AQB1"+bytes(100), "test", self.root / "test.pem", music)
+        with patch.object(ota, "KEYS", self.root):
+            for default, targets, notes in (
+                    (music, [], ""), (None, [], ""), (None, [target, target], ""),
+                    (None, ["invalid="+str(self.file)], ""), (self.file, [target], ""),
+                    (self.file, [], "长"*65)):
+                with self.assertRaises(ValueError):
+                    ota.make_feed(default, targets, notes, self.root / "rejected")
+                self.assertFalse((self.root / "rejected").exists())
 
 
 if __name__ == "__main__":

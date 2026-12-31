@@ -16,6 +16,7 @@
 
 #ifdef AQUARIUM_LOCAL_OTA
 #include "local.h"
+#include "online.h"
 extern const uint8_t pub_start[] asm("_binary_aq_pub_start");
 extern const uint8_t pub_end[] asm("_binary_aq_pub_end");
 typedef httpd_req_t *stream_t;
@@ -29,6 +30,7 @@ static int receive(stream_t h, uint8_t *buf, size_t n) {
     return esp_http_client_read(h, (char *)buf, n);
 }
 #endif
+#ifndef AQUARIUM_LOCAL_OTA
 static bool newer(const char *next, const char *current) {
     unsigned a[3], b[3];
     char tail;
@@ -40,6 +42,7 @@ static bool newer(const char *next, const char *current) {
             return a[i] > b[i];
     return false;
 }
+#endif
 bool ota_read_exact(stream_t h, uint8_t *buf, size_t n) {
     while (n) {
         int r = receive(h, buf, n);
@@ -50,64 +53,46 @@ bool ota_read_exact(stream_t h, uint8_t *buf, size_t n) {
     }
     return true;
 }
-static bool verify(const uint8_t *header, const uint8_t *sig, int len, const uint8_t *key) {
+static bool verify(const uint8_t *header, size_t n, const uint8_t *sig, size_t len, const uint8_t *key) {
     uint8_t hash[32];
     mbedtls_pk_context pk;
     mbedtls_pk_init(&pk);
     bool valid = mbedtls_pk_parse_public_key(&pk, key, 91) == 0 &&
                  mbedtls_pk_can_do(&pk, MBEDTLS_PK_ECDSA) && mbedtls_pk_get_bitlen(&pk) == 256 &&
-                 mbedtls_sha256(header, 80, hash, 0) == 0 &&
+                 mbedtls_sha256(header, n, hash, 0) == 0 &&
                  mbedtls_pk_verify(&pk, MBEDTLS_MD_SHA256, hash, sizeof(hash), sig, len) == 0;
     mbedtls_pk_free(&pk);
     return valid;
 }
 
-static const char *install(stream_t h, const uint8_t *key, int64_t bytes,
-                           uint32_t offset, uint8_t *out_role, bool *out_applied) {
-    uint8_t head[81], sig[72], hash[32];
-    if (out_role) *out_role = 0;
-    if (out_applied) *out_applied = false;
-    if (bytes < 128 || bytes > (int64_t)ASSET_CAPACITY + 153 ||
-        !ota_read_exact(h, head, sizeof(head))) return "header";
+#ifdef AQUARIUM_LOCAL_OTA
+bool ota_trusted(const uint8_t *data, size_t n, const uint8_t *signature, size_t len) {
+    return pub_end - pub_start == 91 && verify(data, n, signature, len, pub_start);
+}
+
+bool ota_digest(const void *data, size_t n, uint8_t hash[32]) {
+    return mbedtls_sha256(data, n, hash, 0) == 0;
+}
+#endif
+
+static const char *install_app(const uint8_t *head, uint32_t offset,
+                               bool (*read_payload)(void *, uint8_t *, size_t), void *ctx) {
+    uint8_t hash[32];
     uint32_t length;
-    memcpy(&length, head + 8, 4);
-    uint8_t role = head[4];
-    uint8_t len = head[80];
-    const char *version = (const char *)head + 12;
-    if (length < 16 || offset >= length ||
-        bytes != (int64_t)length - offset + 81 + len ||
-        memcmp(head, "AQU1", 4) || head[6] || head[7] || !len ||
-        len > sizeof(sig) || head[43] || head[76] || head[77] || head[78] || head[79]) return "header";
-    bool is_asset = false;
-#ifdef AQUARIUM_LOCAL_OTA
-    if (role == ASSET_ROLE_REEF || role == ASSET_ROLE_BGM) is_asset = true;
-#endif
-    if (!is_asset && role != ASSET_ROLE_APP) return "role";
-    // App protocol 2 makes old boot layouts reject this build before writing.
-#ifdef AQUARIUM_LOCAL_OTA
-    if (head[5] != (is_asset ? 1 : 2)) return "layout";
-#else
-    if (head[5] != 1) return "header";
-#endif
-    if (!ota_read_exact(h, sig, len) || !verify(head, sig, len, key)) return "signature";
-    if (out_role) *out_role = role;
-
-#ifdef AQUARIUM_LOCAL_OTA
-    if (!tank_asset_partition()) return "partition";
-    if (is_asset) {
-        const char *err = local_install_asset(h, head, role, length, offset);
-        if (!err && out_applied) *out_applied = true;
-        return err;
-    }
-#endif
-
+    memcpy(&length, head+8, 4);
+    const char *version = (const char *)head+12;
+    if (offset >= length) return "offset";
     const esp_partition_t *slot = esp_ota_get_next_update_partition(NULL);
     const esp_partition_t *running = esp_ota_get_running_partition();
     const esp_partition_t *boot = esp_ota_get_boot_partition();
     if (!slot || !running || !boot || slot->address == running->address ||
         boot->address != running->address) return "pending";
     if (length > slot->size || length < 1024) return "header";
+#ifdef AQUARIUM_LOCAL_OTA
+    if (!online_newer(version, esp_app_get_description()->version)) return "version";
+#else
     if (!newer(version, esp_app_get_description()->version)) return "version";
+#endif
 
     esp_ota_handle_t ota = 0;
     mbedtls_sha256_context sha;
@@ -149,9 +134,9 @@ static const char *install(stream_t h, const uint8_t *key, int64_t bytes,
     ESP_LOGI("update", "receiving %s at %u of %u", version, (unsigned)offset, (unsigned)length);
     while (offset < length && !error) {
         size_t n = length - offset < sizeof(block) ? length - offset : sizeof(block);
-        if (!ota_read_exact(h, block, n)) error = "interrupted";
+        if (!read_payload(ctx, block, n)) error = "interrupted";
 #ifdef AQUARIUM_LOCAL_OTA
-        else if (device_battery_low()) error = "battery";  // preserve the last complete checkpoint
+        else if (battery_ota_blocked(device_battery())) error = "battery";  // preserve the last complete checkpoint
 #endif
         else if (mbedtls_sha256_update(&sha, block, n)) error = "digest";
         else if (esp_ota_write(ota, block, n) != ESP_OK) error = "write";
@@ -180,7 +165,7 @@ static const char *install(stream_t h, const uint8_t *key, int64_t bytes,
         strncmp(app.project_name, esp_app_get_description()->project_name, sizeof(app.project_name)) ||
         strncmp(app.version, version, sizeof(app.version))) return "image";
 #ifdef AQUARIUM_LOCAL_OTA
-    if (device_battery_low()) return "battery";
+    if (battery_ota_blocked(device_battery())) return "battery";
 #endif
     if (device_stopping() || esp_ota_set_boot_partition(slot) != ESP_OK) return "commit";
 #ifdef AQUARIUM_LOCAL_OTA
@@ -188,6 +173,58 @@ static const char *install(stream_t h, const uint8_t *key, int64_t bytes,
 #endif
     ESP_LOGI("update", "verified %s -> %s", version, slot->label);
     return NULL;
+}
+
+#ifdef AQUARIUM_LOCAL_OTA
+const char *ota_install_remote(const OnlineOffer *offer, uint32_t offset,
+                               bool (*read_payload)(void *, uint8_t *, size_t), void *ctx) {
+    if (!tank_asset_partition()) return "partition";
+    const char *error = online_validate_app(offer->prefix, offer->prefix_len, online_target());
+    if (error) return error;
+    if (battery_ota_blocked(device_battery())) return "battery";
+    return install_app(offer->prefix, offset, read_payload, ctx);
+}
+#endif
+
+static bool receive_payload(void *ctx, uint8_t *data, size_t size) {
+    return ota_read_exact(ctx, data, size);
+}
+
+static const char *install(stream_t h, const uint8_t *key, int64_t bytes,
+                           uint32_t offset, uint8_t *out_role, bool *out_applied) {
+    uint8_t head[81+16+72];
+    if (out_role) *out_role = 0;
+    if (out_applied) *out_applied = false;
+    if (bytes < 128 || bytes > (int64_t)ASSET_CAPACITY + 153 ||
+        !ota_read_exact(h, head, 81)) return "header";
+    uint32_t length;
+    memcpy(&length, head + 8, 4);
+    uint8_t role = head[4], len = head[80];
+    if (length < 16 || offset >= length ||
+        bytes != (int64_t)length - offset + 81 + len ||
+        memcmp(head, "AQU1", 4) || head[6] || head[7] || len < 8 ||
+        len > sizeof(head)-81 || head[43] || head[76] || head[77] || head[78] || head[79])
+        return "header";
+    if (!ota_read_exact(h, head+81, len)) return "signature";
+    if (out_role) *out_role = role;
+#ifdef AQUARIUM_LOCAL_OTA
+    if (!tank_asset_partition()) return "partition";
+    if (role == ASSET_ROLE_REEF || role == ASSET_ROLE_BGM) {
+        if (head[5] != 1 || len > 72) return "layout";
+        if (!verify(head, 80, head+81, len, key)) return "signature";
+        const char *err = local_install_asset(h, head, role, length, offset);
+        if (!err && out_applied) *out_applied = true;
+        return err;
+    }
+    if (role != ASSET_ROLE_APP) return "role";
+    if (head[5] != 2 && head[5] != 3) return "layout";
+    const char *error = online_validate_app(head, 81u+len, online_target());
+    if (error) return error;
+#else
+    if (role != ASSET_ROLE_APP || head[5] != 1 || len > 72) return "header";
+    if (!verify(head, 80, head+81, len, key)) return "signature";
+#endif
+    return install_app(head, offset, receive_payload, h);
 }
 #ifdef AQUARIUM_LOCAL_OTA
 const char *local_install(httpd_req_t *req, uint8_t *out_role, bool *out_applied) {

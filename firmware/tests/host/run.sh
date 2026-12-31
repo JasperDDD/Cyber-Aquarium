@@ -42,4 +42,9 @@ gcc -std=c11 -Wall -Wextra -Werror -O2 -fsanitize=address,undefined -no-pie \
  -lcrypto -o "$tmp/flash"
 "$tmp/flash"
 
+gcc -std=c11 -Wall -Wextra -Werror -O2 -fsanitize=address,undefined -no-pie \
+ -Icomponents/device components/device/online_feed.c tests/host/online_test.c \
+ $(pkg-config --cflags --libs libcjson) -lcrypto -o "$tmp/online"
+export AQ_ONLINE_TEST="$tmp/online"
+
 python3 -m unittest tests/host/local_ota.py -v

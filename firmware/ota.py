@@ -1,4 +1,4 @@
-"""Local signed Tank firmware & decoupled reef/bgm asset updates (plus USB-C 16 MiB shared asset flasher)."""
+"""Signed local and online Tank updates, shared assets and the USB-C migration tool."""
 import argparse
 import hashlib
 import http.client
@@ -270,7 +270,14 @@ def legacy_assets(path):
         return result
 
 
-def sign_app(app_bytes, version, keyfile, dest):
+def target_tag(device_id):
+    require(isinstance(device_id, str) and re.fullmatch(r"[0-9a-fA-F]{32}", device_id),
+            "请使用控制台显示的 32 位十六进制设备 ID")
+    return hashlib.sha256(bytes.fromhex(device_id)).digest()[:16]
+
+
+def sign_app(app_bytes, version, keyfile, dest, device_id=None):
+    tag = target_tag(device_id) if device_id is not None else b""
     numbers(version)
     require(1024 <= len(app_bytes) <= APP_SLOT_LIMIT, "固件长度超限")
     key = serialization.load_pem_private_key(Path(keyfile).read_bytes(), None)
@@ -282,15 +289,16 @@ def sign_app(app_bytes, version, keyfile, dest):
         "<4sBBHI32s32s4x",
         b"AQU1",
         ROLE_APP,
-        2,
+        3 if tag else 2,
         0,
         len(app_bytes),
         version.encode("ascii").ljust(32, b"\0"),
         hashlib.sha256(app_bytes).digest(),
     )
-    sig = key.sign(header, ec.ECDSA(hashes.SHA256()))
+    # Protocol 3 authenticates the device selector as part of the signed message.
+    proof = tag + key.sign(header + tag, ec.ECDSA(hashes.SHA256()))
     with Path(dest).open("xb") as f:
-        f.write(header + bytes([len(sig)]) + sig + app_bytes)
+        f.write(header + bytes([len(proof)]) + proof + app_bytes)
 
 
 def sign_asset(role, payload, version, keyfile, dest):
@@ -317,24 +325,29 @@ def sign_asset(role, payload, version, keyfile, dest):
     print(f"已生成签名资源包 ({ROLE_NAMES[role]})", dest)
 
 
-def check_package(data, public):
+def check_package(data, public, device_id=None):
     require(128 <= len(data) <= ASSET_CAPACITY + 153, "包长度不符")
     magic, role, protocol, reserved, size, ver, digest, padding = struct.unpack_from(
         "<4sBBHI32s32s4s", data
     )
     n = data[80]
     require(
-        (magic, protocol, reserved, padding) == (b"AQU1", 2 if role == ROLE_APP else 1, 0, bytes(4)),
+        (magic, reserved, padding) == (b"AQU1", 0, bytes(4))
+        and (protocol in (2, 3) if role == ROLE_APP else protocol == 1),
         "不是鱼缸升级包",
     )
     require(role in (ROLE_APP, ROLE_REEF, ROLE_BGM), "不支持的鱼缸升级包角色")
-    require(8 <= n <= 72 and size + n + 81 == len(data), "包结构错误")
+    tag_len = 16 if protocol == 3 else 0
+    require(8 <= n - tag_len <= 72 and size + n + 81 == len(data), "包结构错误")
+    tag = data[81:81+tag_len]
     key = serialization.load_der_public_key(public)
     require(
         isinstance(key, ec.EllipticCurvePublicKey) and isinstance(key.curve, ec.SECP256R1),
         "需要 P-256 公钥",
     )
-    key.verify(data[81 : 81 + n], data[:80], ec.ECDSA(hashes.SHA256()))
+    key.verify(data[81+tag_len:81+n], data[:80] + tag, ec.ECDSA(hashes.SHA256()))
+    if tag and device_id is not None:
+        require(tag == target_tag(device_id), "该签名固件不适用于这台设备")
     payload = data[81 + n :]
     require(hashlib.sha256(payload).digest() == digest, "应用或资源摘要错误")
     require(ver[-1] == 0, "版本字符串未终止")
@@ -356,6 +369,116 @@ def check_package(data, public):
         validate_asset(role, payload)
         validate_version_tag(version)
     return role, version
+
+
+FEED_LIMIT = 16384
+FEED_PACKAGES = 40
+
+
+def release_path(header):
+    """The byte-exact signed header identifies an immutable release asset."""
+    require(89 <= len(header) <= 169 and header[:5] == b"AQU1\x01"
+            and header[5] in (2, 3) and len(header) == 81 + header[80], "在线清单仅支持应用包")
+    version = header[12:44].split(b"\0", 1)[0].decode("ascii")
+    numbers(version)
+    name = hashlib.sha256(header).hexdigest()[:16]
+    return Path("v" + version) / ("tank-" + name + ".aq")
+
+
+def feed_bytes(manifest, key):
+    body = json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode()
+    signature = key.sign(body, ec.ECDSA(hashes.SHA256()))
+    return b'{"signature":"' + signature.hex().encode() + b'","manifest":' + body + b'}\n'
+
+
+def verify_feed(path, public, device_id=None):
+    """Verify both the signed offer and every sibling release file before publication."""
+    require(Path(path).stat().st_size <= FEED_LIMIT, "清单超出设备容量")
+    raw = Path(path).read_bytes()
+    match = re.fullmatch(rb'\{"signature":"([0-9a-f]{16,144})","manifest":(\{.+\})\}\n?', raw)
+    require(match, "清单格式错误，请勿重新排版")
+    key = serialization.load_der_public_key(public)
+    require(isinstance(key, ec.EllipticCurvePublicKey) and key.curve.name == "secp256r1", "需要 P-256 公钥")
+    key.verify(bytes.fromhex(match[1].decode()), match[2], ec.ECDSA(hashes.SHA256()))
+    manifest = json.loads(match[2])
+    require(isinstance(manifest, dict) and manifest.get("schema") == "AQF1" and manifest.get("layout") == LAYOUT
+            and manifest.get("project") == "aquarium_tank", "清单机型或布局不匹配")
+    packages = manifest.get("packages")
+    require(isinstance(packages, list) and 0 < len(packages) <= FEED_PACKAGES, "清单条目数量错误")
+    require(isinstance(manifest.get("notes"), str) and "\0" not in manifest["notes"]
+            and len(manifest["notes"].encode()) <= 192,
+            "更新说明最多 192 个 UTF-8 字节")
+    releases = {}
+    digests = {}
+    for entry in packages:
+        require(isinstance(entry, str), "包头格式错误")
+        header = bytes.fromhex(entry)
+        require(entry == header.hex(), "包头编码不规范")
+        file = Path(path).parent / release_path(header)
+        data = file.read_bytes()
+        require(data.startswith(header), f"文件与清单不符 {file.name}")
+        check_package(data, public)
+        tag = header[81:97] if header[5] == 3 else b""
+        require(tag not in releases, "重复的设备或通用包")
+        releases[tag] = file
+        digests[tag] = header[44:76]
+    require(not any(tag and digest == digests.get(b"") for tag, digest in digests.items()),
+            "同一固件不能同时作为通用包和专用包")
+    if device_id is not None:
+        return releases.get(target_tag(device_id), releases.get(b""))
+    return list(releases.values())
+
+
+def make_feed(default, targets, notes, out):
+    """Prepare only application packages locally. Never publish credentials or media."""
+    require(default or targets, "需要 --default 或 --target")
+    require(len(targets) + int(bool(default)) <= FEED_PACKAGES, "每份清单最多 40 项")
+    require(len(notes.encode()) <= 192 and "\0" not in notes, "更新说明最多 192 个 UTF-8 字节")
+    private = KEYS / "signing.pem"
+    require(private.stat().st_mode & 0o077 == 0, "私钥权限过宽")
+    key = serialization.load_pem_private_key(private.read_bytes(), None)
+    require(isinstance(key, ec.EllipticCurvePrivateKey) and key.curve.name == "secp256r1", "需要 P-256 签名私钥")
+    public = (KEYS / "public.der").read_bytes()
+    out = Path(out)
+    require(not out.exists(), f"请指定新输出目录，避免混入旧包 {out}")
+    entries = []
+    sources = [(None, default)] if default else []
+    seen = set()
+    for spec in targets:
+        device_id, sep, file = spec.partition("=")
+        require(sep and file, "--target 使用 设备ID=应用包路径")
+        tag = target_tag(device_id)
+        require(tag not in seen, "设备 ID 重复")
+        seen.add(tag)
+        sources.append((device_id, Path(file)))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+        folder = Path(tmp) / "feed"
+        folder.mkdir()
+        for device_id, source in sources:
+            data = Path(source).read_bytes()
+            role, version = check_package(data, public, device_id)
+            require(role == ROLE_APP, "远程发布仅支持固件，不可发布媒体")
+            require(device_id or data[5] == 2, "专用包不能作为通用包")
+            if device_id and data[5] == 2:
+                signed = Path(tmp) / f"target-{len(entries)}.aq"
+                sign_app(data[81+data[80]:], version, private, signed, device_id)
+                data = signed.read_bytes()
+            header = data[:81+data[80]]
+            filename = folder / release_path(header)
+            filename.parent.mkdir(exist_ok=True)
+            with filename.open("xb") as fp:
+                fp.write(data)
+            entries.append(header.hex())
+        manifest = dict(schema="AQF1", project="aquarium_tank", layout=LAYOUT, notes=notes, packages=entries)
+        (folder / "latest.json").write_bytes(feed_bytes(manifest, key))
+        verify_feed(folder / "latest.json", public)
+        folder.rename(out)
+    print("已在本地生成并校验，尚未发布。先按版本上传到 GitHub Releases")
+    for entry in entries:
+        print(out / release_path(bytes.fromhex(entry)))
+    print("再将", out / "latest.json", "原样放入 hardware/visuals/ota/latest.json")
+    return out / "latest.json"
 
 
 def check(data, public):
@@ -839,6 +962,9 @@ def session(ip, values, data, role, version, retrying):
             print(f"资源 {kind} v{version}（{sha16}）校验通过并已即时生效，无需重启！")
             return
 
+        if data[5] == 3:
+            device_id = info.get("remote", {}).get("device_id")
+            require(device_id and target_tag(device_id) == data[81:97], "固件的指定设备不匹配")
         build_id = data[81 + data[80] + 176 : 81 + data[80] + 184].hex()
         if info["version"] == version:
             require(info.get("build") == build_id, "同版本的运行构建与所选包不同，未写入")
@@ -889,14 +1015,24 @@ def main():
     commands.add_parser("verify-usb", help="离线校验 USB ZIP 的分区、地址、资源和摘要").add_argument("file", type=Path)
 
     pr = commands.add_parser("pack-reef", help="打包并签名独立动画资源 reef.rle -> reef-*.aq")
-    pr.add_argument("--version", default="1.5.0")
+    pr.add_argument("--version", default="1.6.0")
     pr.add_argument("--src", type=Path, default=DEFAULT_REEF_SRC)
 
     pb = commands.add_parser("pack-bgm", help="打包并签名独立配乐资源 bgm.qoa -> bgm-*.aq")
-    pb.add_argument("--version", default="1.5.0")
+    pb.add_argument("--version", default="1.6.0")
     pb.add_argument("--src", type=Path, default=DEFAULT_BGM_SRC)
 
-    commands.add_parser("verify", help="离线校验 .aq 升级包签名与完整性").add_argument("file", type=Path)
+    verify = commands.add_parser("verify", help="离线校验 .aq 升级包签名与完整性")
+    verify.add_argument("file", type=Path)
+    verify.add_argument("--device", help="额外核对定向应用包的设备 ID")
+    feed = commands.add_parser("make-feed", help="本地生成 GitHub Pages 签名清单和 Releases 固件")
+    feed.add_argument("--default", type=Path, help="可选，其他设备的通用应用包")
+    feed.add_argument("--target", action="append", default=[], metavar="ID=FILE", help="设备专用固件，可重复")
+    feed.add_argument("--notes", default="", help="更新说明，最多 192 个 UTF-8 字节")
+    feed.add_argument("--out-dir", type=Path, default=DEST / "online")
+    check_feed = commands.add_parser("verify-feed", help="核对本地清单、固件和指定设备的选择")
+    check_feed.add_argument("file", type=Path)
+    check_feed.add_argument("--device", help="控制台显示的设备 ID")
     commands.add_parser("status", help="查询局域网鱼缸状态").add_argument("ip")
 
     send = commands.add_parser("upload", help="通过局域网无线上传固件或 reef/bgm 配乐包")
@@ -918,8 +1054,18 @@ def main():
         print(pack_asset(ROLE_REEF, args.src, args.version))
     elif args.cmd == "pack-bgm":
         print(pack_asset(ROLE_BGM, args.src, args.version))
+    elif args.cmd == "make-feed":
+        make_feed(args.default, args.target, args.notes, args.out_dir)
+    elif args.cmd == "verify-feed":
+        result = verify_feed(args.file, (KEYS / "public.der").read_bytes(), args.device)
+        print("签名与文件校验通过")
+        if args.device:
+            print(result or "该设备没有匹配固件")
+        else:
+            for file in result:
+                print(file)
     elif args.cmd == "verify":
-        role, ver = check_package(args.file.read_bytes(), (KEYS / "public.der").read_bytes())
+        role, ver = check_package(args.file.read_bytes(), (KEYS / "public.der").read_bytes(), args.device)
         print(f"签名与校验通过 ({ROLE_NAMES[role]}) {ver}")
     elif args.cmd == "verify-usb":
         verify_usb(args.file)
