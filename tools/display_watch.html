@@ -3,8 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'">
-<meta name="theme-color" content="#ffffff">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%231d1d1f'/%3E%3Cpath d='M14 4.8 22 9.4v9.2L14 23.2 6 18.6V9.4Z' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cpath d='M8.2 17.4 19.8 10.6' stroke='%2338bdf8' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E">
 <title>赛博鱼缸 · 显示与配乐监视器</title>
 <style>
 :root{
@@ -223,6 +225,38 @@ footer{
   .cols{grid-template-columns:repeat(2,minmax(0,1fr))}
   #chart{height:140px}
 }
+@media(prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --white:#1c1c1e;
+    --bg:#000000;
+    --bg-2:#242426;
+    --ink:#f5f5f7;
+    --sub:#a1a1a6;
+    --muted:#8e8e93;
+    --line:rgba(255,255,255,.09);
+    --line-strong:rgba(255,255,255,.16);
+    --ice:#0a84ff;
+    --ice-soft:rgba(10,132,255,.18);
+    --obsidian:#f5f5f7;
+    --ok:#30d158;
+    --ok-soft:rgba(48,209,88,.16);
+    --warn:#ff9f0a;
+    --warn-soft:rgba(255,159,10,.16);
+    --danger:#ff453a;
+    --danger-soft:rgba(255,69,58,.16);
+    --shadow:0 1px 2px rgba(0,0,0,.45),0 0 0 .5px rgba(255,255,255,.09);
+  }
+  .topbar{background:rgba(28,28,30,.82)}
+  .mode-tag,.btn-step,.btn-speed{background:rgba(255,255,255,.09);color:#f5f5f7}
+  .btn-step:hover:not(:disabled),.btn-speed:hover{background:rgba(255,255,255,.16)}
+  .btn-play{background:#f5f5f7;color:#1d1d1f}
+  .btn-play:hover{background:#ffffff}
+  .bar-mini{background:rgba(255,255,255,.12)}
+  input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--ice) 0%,var(--ice) var(--p,0%),rgba(255,255,255,.18) var(--p,0%),rgba(255,255,255,.18) 100%)}
+  input[type=range]::-moz-range-track{background:linear-gradient(to right,var(--ice) 0%,var(--ice) var(--p,0%),rgba(255,255,255,.18) var(--p,0%),rgba(255,255,255,.18) 100%)}
+  input[type=range]::-webkit-slider-thumb{background:#f5f5f7;border-color:rgba(0,0,0,.25)}
+}
 </style>
 </head>
 <body>
@@ -230,7 +264,7 @@ footer{
  <div class="topbar-in">
   <div class="brand">
    <span class="brand-mark" aria-hidden="true">
-    <svg viewBox="0 0 28 28"><path d="M14 3.2 23.6 8.7v10.6L14 24.8 4.4 19.3V8.7Z" fill="none" stroke="#1d1d1f" stroke-width="1.75" stroke-linejoin="round"/><path d="M4.4 8.7 14 14.2l9.6-5.5M14 14.2v10.6" fill="none" stroke="#1d1d1f" stroke-width="1.35" stroke-linejoin="round" opacity=".45"/><path d="M6.8 18.2 21.2 9.8" fill="none" stroke="#0071e3" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <svg viewBox="0 0 28 28"><path d="M14 3.2 23.6 8.7v10.6L14 24.8 4.4 19.3V8.7Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><path d="M4.4 8.7 14 14.2l9.6-5.5M14 14.2v10.6" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" opacity=".45"/><path d="M6.8 18.2 21.2 9.8" fill="none" stroke="var(--ice)" stroke-width="1.8" stroke-linecap="round"/></svg>
    </span>
    <div class="brand-text">
     <h1>赛博鱼缸</h1>
@@ -462,9 +496,16 @@ function drawChart() {
  const series = activeSeries;
  const pad = { l: 38, r: 42, t: 18, b: 26 };
  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+ const dark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+ const gridC = dark ? 'rgba(255,255,255,.09)' : 'rgba(0,0,0,.06)';
+ const mutedC = dark ? '#8e8e93' : '#86868b';
+ const blueC = dark ? '#0a84ff' : '#0071e3';
+ const okC = dark ? 'rgba(48,209,88,.82)' : 'rgba(5,150,105,.72)';
+ const warnC = dark ? '#ff9f0a' : '#d97706';
+ const bgDot = dark ? '#1c1c1e' : '#ffffff';
 
  // Grid lines
- ctx.strokeStyle = 'rgba(0,0,0,.06)';
+ ctx.strokeStyle = gridC;
  ctx.lineWidth = 1;
  for (let i = 0; i <= 3; i++) {
   const y = pad.t + ph * i / 3;
@@ -472,7 +513,7 @@ function drawChart() {
  }
 
  if (!series.length) {
-  ctx.fillStyle = '#86868b';
+  ctx.fillStyle = mutedC;
   ctx.font = '13px -apple-system,sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('等待采集数据…', w / 2, h / 2 + 4);
@@ -506,7 +547,7 @@ function drawChart() {
  show('statGaps', Math.max(0, (tail.scan_gaps || 0) - (first.scan_gaps || 0)));
 
  // Y axis labels
- ctx.fillStyle = '#86868b';
+ ctx.fillStyle = mutedC;
  ctx.font = '10.5px ui-monospace,monospace';
  ctx.textAlign = 'right';
  ctx.fillText(Math.round(maxFps) + '', pad.l - 6, pad.t + 4);
@@ -525,7 +566,7 @@ function drawChart() {
   const ty = pad.t + ph * (1 - targetFps / maxFps);
   ctx.save();
   ctx.setLineDash([4, 4]);
-  ctx.strokeStyle = 'rgba(134,134,139,.6)';
+  ctx.strokeStyle = dark ? 'rgba(255,255,255,.35)' : 'rgba(134,134,139,.6)';
   ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(pad.l, ty); ctx.lineTo(w - pad.r, ty); ctx.stroke();
   ctx.restore();
@@ -538,7 +579,7 @@ function drawChart() {
    const x = xAt(i), y = pad.t + ph * (1 - Math.min(100, Math.max(0, p.duty)) / 100);
    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
   });
-  ctx.strokeStyle = 'rgba(5,150,105,.72)';
+  ctx.strokeStyle = okC;
   ctx.lineWidth = 1.6;
   ctx.lineJoin = 'round';
   ctx.stroke();
@@ -553,7 +594,7 @@ function drawChart() {
    const x = xAt(idx), y = pad.t + ph * (1 - Math.min(maxFps, Math.max(0, pts[idx].fps)) / maxFps);
    k ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
   });
-  ctx.strokeStyle = '#0071e3';
+  ctx.strokeStyle = blueC;
   ctx.lineWidth = 2.2;
   ctx.lineJoin = 'round';
   ctx.stroke();
@@ -562,7 +603,7 @@ function drawChart() {
   ctx.lineTo(xAt(fpsIdx[0]), pad.t + ph);
   ctx.closePath();
   const g = ctx.createLinearGradient(0, pad.t, 0, pad.t + ph);
-  g.addColorStop(0, 'rgba(0,113,227,.16)');
+  g.addColorStop(0, dark ? 'rgba(10,132,255,.24)' : 'rgba(0,113,227,.16)');
   g.addColorStop(1, 'rgba(0,113,227,0)');
   ctx.fillStyle = g;
   ctx.fill();
@@ -574,25 +615,25 @@ function drawChart() {
   const x = xAt(i);
   const y = p.fps != null ? pad.t + ph * (1 - Math.min(maxFps, p.fps) / maxFps) : pad.t + ph * 0.5;
   ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2);
-  ctx.fillStyle = '#d97706'; ctx.fill();
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = warnC; ctx.fill();
+  ctx.strokeStyle = bgDot; ctx.lineWidth = 1.5; ctx.stroke();
  });
 
  // Active cursor playhead
  const ci = Math.max(0, Math.min(n - 1, cursor));
  const cx = xAt(ci);
- ctx.strokeStyle = 'rgba(29,29,31,.35)';
+ ctx.strokeStyle = dark ? 'rgba(255,255,255,.35)' : 'rgba(29,29,31,.35)';
  ctx.lineWidth = 1.25;
  ctx.beginPath(); ctx.moveTo(cx, pad.t - 4); ctx.lineTo(cx, pad.t + ph + 4); ctx.stroke();
  if (pts[ci].fps != null) {
   const cy = pad.t + ph * (1 - Math.min(maxFps, pts[ci].fps) / maxFps);
   ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
-  ctx.fillStyle = '#0071e3'; ctx.fill();
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = blueC; ctx.fill();
+  ctx.strokeStyle = bgDot; ctx.lineWidth = 2; ctx.stroke();
  }
 
  // X-axis endpoints
- ctx.fillStyle = '#86868b';
+ ctx.fillStyle = mutedC;
  ctx.font = '10px ui-monospace,monospace';
  const fmtT = r => r.when ? r.when.slice(11, 19) : new Date(r.ts).toLocaleTimeString();
  ctx.textAlign = 'left'; ctx.fillText(fmtT(series[0]), pad.l, h - 7);
@@ -692,6 +733,7 @@ if (rows) {
  poll();
 }
 window.addEventListener('resize', drawChart);
+window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', drawChart);
 </script>
 </body>
 </html>

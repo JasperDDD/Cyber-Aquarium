@@ -8,7 +8,7 @@
 
 **第一次接线前**请先看 [J2 极性图](hardware/visuals/j2-battery-polarity-check.webp)。电池接 J2，**1 脚负极、2 脚正极**，务必用万用表确认。扬声器接 J5，温感探头接 J6。
 
-[硬件与装配](docs/hardware-and-assembly.md) · [编译与刷机](docs/flashing-and-ota.md) · [自定义配乐](docs/custom-bgm-and-assets.md)
+[硬件与装配](docs/hardware-and-assembly.md) · [编译与刷机](docs/flashing-and-ota.md) · [自定义配乐](docs/custom-bgm-and-assets.md) · [常见问题排障](docs/troubleshooting.md)
 
 **[在线体验 3D 装配与 PCB 焊接页](https://jasperddd.github.io/Cyber-Aquarium/)**，可直接跳转 [分层拆装](https://jasperddd.github.io/Cyber-Aquarium/#70-open)、[顶装螺母](https://jasperddd.github.io/Cyber-Aquarium/#70-trial)、[B3 导套](https://jasperddd.github.io/Cyber-Aquarium/#b3)、[电源键剖面](https://jasperddd.github.io/Cyber-Aquarium/#key) 和 [PCB 焊接对照](https://jasperddd.github.io/Cyber-Aquarium/#pcb)（也支持下载离线单文件 [hardware/visuals/index.html](hardware/visuals/index.html) 双击打开，无需联网即可旋转模型、查位号、导入/导出焊接进度与下载打印包）。
 
@@ -71,6 +71,19 @@ pkg=$(./firmware/ota.sh pack-bgm --src dist/custom.qoa --version 1.4.8 | tail -n
 
 等工具确认新配乐包已加载，再唤醒屏幕并开启 BGM。详见 [自定义配乐与热更新](docs/custom-bgm-and-assets.md)。
 
+## 单台 DIY 参考物料成本
+
+以下为个人少量自制时的常见参考区间（按当前物料清单估算，随采购渠道、是否 SMT 贴片及棱镜尺寸浮动，仅作复刻预算参考）：
+
+| 模块 | 主要物料 | 参考预算（人民币） |
+| --- | --- | :---: |
+| 主板与电子件 | 2 层 1.6 mm 哑光黑 PCB + 68 颗器件（含 ESP32-S3-WROOM-1-N16R8、BQ24074、MAX98357A） | ¥55 – ¥90 |
+| 显示屏 | D395N930UV0 3.95 寸 `480×480` RGB 方形 IPS 屏 | ¥45 – ¥65 |
+| 45° 分光棱镜 | K9 光学玻璃立方棱镜（50 / 60 / 70 mm 三选一） | ¥35 – ¥110 |
+| 电池、音频与五金 | 523450 锂电池、8 Ω 1 W 腔体喇叭、NTC 温感、345 硅胶帽、M2/M3 铜柱螺钉与辅料 | ¥25 – ¥40 |
+| 3D 打印外壳 | 底座、屏托、对应尺寸上盖、B3 导套与顶杆（自打 PLA/PETG 或代打） | ¥15 – ¥40 |
+| **合计参考** | **完整单台赛博鱼缸** | **约 ¥175 – ¥345** |
+
 ## 仓库目录结构
 
 ```text
@@ -80,7 +93,8 @@ cyber-aquarium-opensource/
 ├── docs/
 │   ├── hardware-and-assembly.md    # PCB 打样、J2 电池极性核对、D395 屏幕与外壳装配指南
 │   ├── custom-bgm-and-assets.md    # 背景配乐（BGM）支持详解、自定义 MP3/WAV 转码与动画资源说明
-│   └── flashing-and-ota.md         # ESP-IDF 编译、自签密钥生成、首次 USB-C 刷机与局域网无线 OTA
+│   ├── flashing-and-ota.md         # ESP-IDF 编译、自签密钥生成、首次 USB-C 刷机与局域网无线 OTA
+│   └── troubleshooting.md          # 供电、黑屏、音频、热点配网、OTA 报错与装配公差排障速查
 ├── hardware/
 │   ├── pcb/
 │   │   ├── kicad/                  # KiCad 10 完整鱼缸主板原理图、PCB、封装库与 D395 引脚校验脚本
