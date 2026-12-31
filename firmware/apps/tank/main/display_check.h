@@ -4,6 +4,7 @@
 #include <string.h>
 
 enum { COLOR_TEST_MS = 20000, LIGHT_MIN = 32, LIGHT_NIGHT = 32, LIGHT_DEFAULT = 1024, LIGHT_MAX = 1024,
+       LIGHT_LOW_BATTERY_MAX = 64,
        SLEEP_FADE_STEPS = 14, WAKE_FADE_STEPS = 12,
        TONE_LEAD = 1280, TONE_NOTE = 3840, TONE_PAUSE = 1920, TONE_DRAIN = 960,
        TONE_SAMPLES = TONE_LEAD + 2 * TONE_NOTE + TONE_PAUSE,
@@ -22,6 +23,13 @@ static inline void d395_lines(uint16_t *out, const uint16_t *frame, int first, i
     for (int y = first > top ? first : top; y < end; y++) {
         memcpy(out + (y - first) * 480 + x, frame + y * 480 + x, width * sizeof(*out));
     }
+}
+
+// An automatic warning may coexist with an already dimmed panel. Manual
+// previews and standalone effects must still wait for a fully dark display.
+static inline bool panel_allows_cue(bool automatic, unsigned duty, bool transitioning,
+                                    bool wanted, bool off) {
+    return automatic ? (!transitioning && duty <= LIGHT_LOW_BATTERY_MAX) : (!wanted && off);
 }
 
 // Called by the 50 ms display timer. Keep the panel dark until two new

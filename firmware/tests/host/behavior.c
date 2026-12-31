@@ -212,17 +212,17 @@ static void test_battery_warning(void) {
     assert(b.status.warn_wait_s==1);
     battery_record(&b,now+=1000,low);
     assert(b.status.warn_due && !b.status.warn_cooldown_s);
-    // A muted, busy or lit device declines the request. Do not count it.
+    // A muted or busy device declines the request. Do not count it.
     for (int i=0;i<20;i++) battery_record(&b,now+=1000,low);
     assert(b.status.warn_due && !b.cooling);
     battery_warning_started(&b,now);
-    assert(!b.status.warn_due && b.status.warn_cooldown_s==600);
-    for (int i=1;i<600;i++) {
+    assert(!b.status.warn_due && b.status.warn_cooldown_s==120);
+    for (int i=1;i<120;i++) {
         // Recovery, noise, then another sustained low during cooldown.
         BatteryBurst g=i<=10 ? (BatteryBurst){.cell_mv=3710} : low;
         if (i==50) g.error="noisy";
         battery_record(&b,now+=1000,g);
-        assert(!b.status.warn_due && b.status.warn_cooldown_s==600u-(unsigned)i);
+        assert(!b.status.warn_due && b.status.warn_cooldown_s==120u-(unsigned)i);
         if (i==10) assert(!b.status.low);
     }
     battery_record(&b,now+=1000,low);
@@ -250,15 +250,76 @@ static void test_battery_warning(void) {
     // Cooldown across rollover, and no stale cue on a recent recovery.
     now=UINT32_MAX-50000;
     battery_warning_started(&b,now);
-    for (int i=1;i<=601;i++) {
-        BatteryBurst g=i>=580 ? (BatteryBurst){.cell_mv=3660} : low;
+    for (int i=1;i<=121;i++) {
+        BatteryBurst g=i>=100 ? (BatteryBurst){.cell_mv=3660} : low;
         battery_record(&b,now+=1000,g);
         assert(!b.status.warn_due);
     }
     assert(!b.cooling && b.status.low && !b.timing_warning);
-    puts("PASS battery alarm debounce, mute/busy deferral, 10 minute cooldown, rebound, dropouts and shutdown");
+    puts("PASS battery alarm debounce, mute/busy deferral, 2 minute cooldown, rebound, dropouts and shutdown");
 }
+static void test_battery_intervals(void) {
+    // A 20 mV rebound must not suppress the initial cue or delay the next one.
+    BatteryMonitor b={0};
+    uint32_t now=UINT32_MAX-90000;
+    unsigned count=0;
+    for (unsigned i=1; i<=320; ++i) {
+        int mv=i<=5 ? 3600 : i<=145 ? 3620 : i<=225 ? 3500 : 3580;
+        battery_record(&b,now+=1000,(BatteryBurst){.cell_mv=mv});
+        if (b.status.warn_due) {
+            const unsigned expected[]={20,140,200,320};
+            assert(count<4 && i==expected[count++]);
+            battery_warning_started(&b,now);
+            assert(b.status.warn_cooldown_s==(mv==3500?60u:120u));
+        }
+    }
+    assert(count==4);
+    // A new dip is required after a rebound beyond the noise band.
+    for (int i=0; i<130; ++i) battery_record(&b,now+=1000,(BatteryBurst){.cell_mv=3621});
+    assert(b.status.low && !b.timing_warning && !b.status.warn_due);
+    for (int i=0; i<20; ++i) battery_record(&b,now+=1000,(BatteryBurst){.cell_mv=3500});
+    assert(b.status.warn_due && b.status.warn_interval_s==60);
+    battery_record(&b,now+=1000,(BatteryBurst){.cell_mv=3300});
+    assert(!b.status.warn_due && !b.timing_warning);
+    puts("PASS battery reminders: 120/60 s, both transitions, noise band, critical suppression and clock wrap");
+}
+
+static void test_battery_display(void) {
+    BatteryMonitor b={0};
+    uint32_t now=UINT32_MAX-9000;
+    for (int i=0;i<5;i++) battery_sample(&b,now+=1000,3800);
+    assert(b.status.estimate_mv==3800);
+    for (int i=0;i<5;i++) battery_sample(&b,now+=1000,3700);
+    assert(b.status.mv==3700 && b.status.estimate_mv>3770 && b.status.estimate_mv<3800);
+    for (int i=0;i<100;i++) battery_sample(&b,now+=1000,3700);
+    assert(b.status.estimate_mv==3700);
+    for (int i=0;i<5;i++) battery_sample(&b,now+=1000,3800);
+    assert(b.status.mv==3800 && b.status.estimate_mv>3700 && b.status.estimate_mv<3715);
+    battery_sample(&b,now+=1000,-1);
+    assert(!b.status.mv && !b.status.estimate_mv);
+    for (int i=0;i<5;i++) battery_sample(&b,now+=1000,3800);
+    assert(b.status.mv==3800 && b.status.estimate_mv<3730);
+    for (int i=0;i<220;i++) battery_sample(&b,now+=1000,3800);
+    assert(b.status.estimate_mv==3800);
+    for (int i=0;i<5;i++) battery_sample(&b,now+=1000,3600);
+    assert(b.status.low && battery_ota_blocked(b.status) && battery_percent(b.status.estimate_mv)<=10);
+    for (int i=0;i<3;i++) battery_sample(&b,now+=1000,3500);
+    assert(battery_percent(b.status.estimate_mv)<=5);
+    for (int i=0;i<5;i++) battery_sample(&b,now+=1000,3300);
+    assert(b.status.critical && !battery_percent(b.status.estimate_mv));
+    now+=30000;
+    for (int i=0;i<5;i++) battery_sample(&b,now+=1000,4100);
+    assert(!b.status.low && b.status.estimate_mv==4100);
+    puts("PASS battery display: load steps, rebound, invalid samples, protection limits and restart");
+}
+
 static void test_warning_wave(void) {
+    assert(panel_allows_cue(true, 64, false, true, false));
+    assert(panel_allows_cue(true, 0, false, false, true));
+    assert(!panel_allows_cue(true, 65, false, true, false));
+    assert(!panel_allows_cue(true, 64, true, true, false));
+    assert(!panel_allows_cue(false, 64, false, true, false));
+    assert(panel_allows_cue(false, 0, false, false, true));
     int crossings[2]={0}, peak=0, last=0;
     for (unsigned n=0;n<ALERT_SAMPLES+TONE_DRAIN;n++) {
         int sample=tone_sample(n,100,true);
@@ -391,6 +452,8 @@ static void test_battery(void) {
 }
 int main(void) {
     test_battery_warning();
+    test_battery_intervals();
+    test_battery_display();
     test_warning_wave();
     test_oversampling();
     test_bursts();

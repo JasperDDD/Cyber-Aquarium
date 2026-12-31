@@ -681,7 +681,7 @@ footer{
       <div class="list-row">
        <div>
         <b>低电量保护提醒</b>
-        <small id="warningState">电压 ≤ 3.60 V 持续 15 秒自动熄屏提醒</small>
+        <small id="warningState">低电确认 15 秒后双音提醒，不主动熄屏</small>
        </div>
       </div>
      </div>
@@ -1133,13 +1133,15 @@ function enable(){
  const toneDis=blocked||m.audio_error||m.audio_active||m.backlight||m.volume===0||draft!==null;
  $('tone').disabled=toneDis;
  const b=state.battery;
- const alertState=m.audio_error?'音频不可用':m.volume===0?'已静音':
-  b?.state==='critical'?'极低电压，暂停提醒并优先关机':
-  b?.warning_cooldown_s?'冷却剩余 '+b.warning_cooldown_s+' 秒':
-  b?.warning_wait_s?'低电压确认中，还需 '+b.warning_wait_s+' 秒':
-  b?.warning_due?'等待熄屏或音频空闲':
-  !b?.mv?'等待读数稳定':'已开启，跟随当前音量';
- $('warningState').textContent='电压 ≤ 3.60 V 自动熄屏提醒 · '+alertState+'（本次已提醒 '+(m.warnings_sent??0)+' 次）';
+ const alertState=b?.state==='critical'?'极低电压，暂停提醒并优先关机':
+  !b?.mv?'等待读数稳定':m.audio_error?'音频不可用':m.volume===0?'已静音':
+  b.warning_wait_s?'确认低压中，还需 '+b.warning_wait_s+' 秒':
+  b.warning_due?'等待限亮完成或音频空闲':
+  b.low&&b.mv>3620?'电压回升，仍在低电保护中':
+  b.low&&b.warning_cooldown_s?'当前间隔 '+b.warning_interval_s+' 秒，冷却剩余 '+b.warning_cooldown_s+' 秒':
+  b.low?'等待低压再次确认':'已开启，跟随当前音量';
+ $('warningState').textContent='低电确认 15 秒后响两声，不主动熄屏。常规间隔 2 分钟，≤ 3.50 V 时 1 分钟。'
+   +' · '+alertState+'（本次已提醒 '+(m.warnings_sent??0)+' 次）';
  $('soundState').textContent=m.audio_error?'扬声器暂不可用':m.bgm_playing?'正在播放背景音乐':m.backlight?'熄屏后可试听提示音':m.audio_active?'正在输出音频':m.volume===0?'已静音':'已空闲 · 可试听提示音';
  $('lightState').textContent=m.panel_error?'屏幕驱动异常':noReef?'动画资源未加载 · 请上传 reef .aq':m.backlight?(m.still?'静止对照 · 显示局域网地址':'动画播放中 · '+(m.lens_mm===80?'满屏 480×480':m.lens_mm+' mm 开窗')):m.scanning?'已熄屏 · 扫描同步正常':'等待画面刷新';
 }
@@ -1218,8 +1220,8 @@ function showBattery(b){
   b.state==='sampling'?'电压采样中，约需 5 秒。':
   !known?'暂时没有可用的电压读数。':
   b.state==='critical'?'电压过低，请立即接入 USB 充电。持续低压将自动关机。':
-  b.low?'电量偏低，背光已限制为柔和，请接入 USB 充电。':
-  '按单节锂电池电压估算，充电期间读数可能略高。';
+  b.low?'电压偏低，已限制背光并暂停配乐。请接入 USB 充电，电压恢复到 3.70 V 后解除限制。':
+  '电量按平滑电压估算。充电时可能偏高，亮屏或播放配乐时可能偏低。';
  $('batteryNote').textContent=note;
 
  $('batBanner').hidden=!(b&&(b.low||b.state==='critical'));
@@ -1238,6 +1240,9 @@ function showBattery(b){
  if(d){
   $('adcErrTag').textContent=d.error?'ADC 错误 '+d.error:'';
   const rows=[];
+  if(known&&Number.isInteger(b.estimate_mv)){
+   rows.push(['保护判断电压 · 5 组中值',b.mv+' mV'],['电量估算参考 · 平滑后',b.estimate_mv+' mV']);
+  }
   if(Number.isInteger(d.sample_mv)){
    rows.push(
     ['GPIO3 滤波中值',d.pin_mv+' mV'],

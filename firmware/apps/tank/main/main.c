@@ -93,6 +93,8 @@ static bool IRAM_ATTR vsync(esp_lcd_panel_handle_t lcd, const esp_lcd_rgb_panel_
 }
 static atomic_bool disabled;
 #ifdef AQUARIUM_LOCAL_OTA
+// tone_active interlocks screen-off previews only. i2s_busy owns all audio,
+// including automatic warnings that may play over a dimmed, running scene.
 static atomic_bool light_wanted, scan_ok, i2s_busy, tone_active, audio_error;
 static atomic_bool bgm_wanted, bgm_playing, bgm_skip_pending, splash_mix_pending;
 static atomic_uint tones_sent, warnings_sent, bgm_track_num;
@@ -214,7 +216,8 @@ static void display_tick(void *arg) {
             else wake_fade_step = step + 1u;
         }
     }
-    unsigned target = device_battery_low() && desired > 64 ? 64 : desired;
+    unsigned target = device_battery_low() && desired > LIGHT_LOW_BATTERY_MAX
+                          ? LIGHT_LOW_BATTERY_MAX : desired;
     light_control(&sequence, now, count, valid && wanted && !tone_active, fixed, target);
     if (wanted && !sequence.requested) {
         shutdown_anim_active = false;
@@ -754,13 +757,17 @@ static esp_err_t start_audio(unsigned tone_level) {
         splash_mix_pending = true;
         return ESP_OK;
     }
-    if (light_wanted || phase != D395_OFF || bgm_playing) return ESP_ERR_INVALID_STATE;
+    const bool automatic = tone_level == WARNING_AUTO;
     if (atomic_exchange(&i2s_busy, true)) return ESP_ERR_INVALID_STATE;
-    if (device_maintenance() || device_stopping() || light_wanted || phase != D395_OFF || bgm_playing) {
+    // Only automatic low-battery cues may coexist with the panel, and only
+    // after the existing low-power PWM ramp has finished. Never interrupt BGM.
+    if (!panel_allows_cue(automatic, light_duty, shutdown_anim_active || poweroff_hold_cue,
+                          light_wanted, phase == D395_OFF) ||
+        device_maintenance() || device_stopping() || bgm_playing) {
         i2s_busy = false;
         return ESP_ERR_INVALID_STATE;
     }
-    tone_active = true;
+    tone_active = !automatic;
     if (xTaskCreatePinnedToCore(sound_once, "audio", 6144, (void *)(uintptr_t)tone_level, 4, NULL, 0) != pdPASS) {
         audio_error = true;
         tone_active = false;
@@ -771,12 +778,6 @@ static esp_err_t start_audio(unsigned tone_level) {
 }
 
 static bool start_battery_warning(void) {
-    // A qualified warning must not wait forever for a now-continuous display.
-    // Keep audio and the backlight mutually exclusive. The sampler retries.
-    if (speaker_volume && !audio_error && (light_wanted || bgm_playing)) {
-        light_wanted = false;
-        return false;
-    }
     return start_audio(WARNING_AUTO) == ESP_OK;
 }
 
@@ -792,7 +793,7 @@ static OutputStatus output_status(void) {
         .thoughts = thoughts_enabled, .lens_mm = selected_lens(), .slow_blocks = slow_blocks,
         .max_fill_us = longest_fill / CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ,
         .light_ms = 0, // no automatic display timeout
-        .panel_error = disabled, .audio_active = tone_active || bgm_playing, .audio_error = audio_error,
+        .panel_error = disabled, .audio_active = i2s_busy, .audio_error = audio_error,
         .tones = tones_sent, .volume = speaker_volume, .warnings = warnings_sent,
         .bgm_wanted = bgm_wanted, .bgm_playing = bgm_playing,
         .bgm_track = bgm_track_num, .bgm_tracks = bgm.tracks,
