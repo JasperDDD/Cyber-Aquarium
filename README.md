@@ -7,15 +7,15 @@
 一块 ESP32-S3-WROOM-1-N16R8 驱动 D395N930UV0 方屏和 MAX98357A 功放。将 45° 立方分光棱镜放在屏幕上方，正面就能看到悬浮的海底景观。仓库提供主板、物料清单、三种尺寸外壳、固件和本地工具，可以从打样一路做到无线更新。
 
 <p align="center">
-  <img width="720" height="406" alt="赛博鱼缸 45° 分光棱镜实拍预览" src="https://github.com/user-attachments/assets/719bb747-75ba-4a8b-90e7-44c9eedeb320" />
+  <img width="720" height="406" alt="赛博鱼缸 45° 分光棱镜实拍预览" src="https://github.com/user-attachments/assets/898d823e-26da-4917-ae31-31b6c7436e44" />
   <br />
   <sub>实拍演示使用作者个人自备素材，公开仓库仅含无版权示例资源与本地转码工具。</sub>
 </p>
 
 <details>
-<summary><b>▶ 展开观看 20 秒高清实拍视频（正面互动 + 360° 机身细节）</b></summary>
+<summary><b>▶ 展开观看 12 秒高清实拍视频（30 FPS 正面全息效果）</b></summary>
 
-https://github.com/user-attachments/assets/60cb6547-f989-4e07-aa35-5025e6fc00f2
+https://github.com/user-attachments/assets/92b4962c-0aae-4aa2-9da1-5e44301e4ce1
 
 </details>
 
