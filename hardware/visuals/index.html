@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data: blob:">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%231d1d1f'/%3E%3Cpath d='M14 4.8 22 9.4v9.2L14 23.2 6 18.6V9.4Z' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cpath d='M8.2 17.4 19.8 10.6' stroke='%2338bdf8' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E">
 <title>赛博鱼缸 · 硬件装配与 PCB 焊接</title>
 <style>
 :root{
@@ -1262,22 +1263,23 @@ function drawFixings(){
   }
   if(fixing==='guide'?Math.sin(az)*Math.cos(el)<.4:el<.56){
     draw('text',{x:w/2,y:h/2,fill:'white',stroke:'#16363a','stroke-width':5,'paint-order':'stroke',
-      'font-weight':650,'text-anchor':'middle'}).textContent='请点「复位」查看固定面';
+      'font-weight':650,'text-anchor':'middle'}).textContent=lang==='en'?'Click Reset to view fixing face':'请点「复位」查看固定面';
     return;
   }
+  const en=lang==='en';
   if(fixing==='battery'){
     const rect=(halfX,halfY,y,attr)=>draw('polygon',{points:[[-1,-1],[1,-1],[1,1],[-1,1]]
       .map(([i,j])=>at(i*halfX,y+j*halfY,2.4).join(',')).join(' '),...attr});
     rect(17,25,0,{fill:'#b8eafd26',stroke:'#e6f9ff','stroke-width':1.6,'stroke-dasharray':'5 4'});
     for(const y of [-13,13])rect(13,5,y,{fill:'#ffb32bc9',stroke:'#ffe68f','stroke-width':1.5});
-    label('魔术贴 × 2',at(-8,13,2.4),-64,-30);
+    label(en?'Velcro × 2':'魔术贴 × 2',at(-8,13,2.4),-64,-30);
     const [x,y]=ref('SW2').pos;
-    label('避开 SW2',at(x-board.w/2,board.h/2-y-4.4,15),38,39,true);
+    label(en?'Keep clear of SW2':'避开 SW2',at(x-board.w/2,board.h/2-y-4.4,15),38,39,true);
   }else if(fixing==='guide'){
     const seam=z=>at(29,-51+4.3,21.7+z);
     dot(seam(-6.05),gold,5);
-    label('502 外侧缝',seam(6.05),52,-28);
-    label('导孔禁胶',at(29,-42.5,21.7-1.8),45,48,true);
+    label(en?'502 Outer Seam':'502 外侧缝',seam(6.05),52,-28);
+    label(en?'No Glue in Bore':'导孔禁胶',at(29,-42.5,21.7-1.8),45,48,true);
   }else{
     for(const side of [-1,1]){
       const edge=y=>at(side*37.38,y,34.7);
@@ -1285,10 +1287,10 @@ function drawFixings(){
         line(edge(y-3),edge(y+3),'#fff',7);line(edge(y-3),edge(y+3),gold,4.5);
       }
       const p=edge(8),out=p[0]<w/2?-1:1;
-      label(side<0?'左侧点胶':'右侧点胶',p,(Math.min(p[0],w-p[0])>97?out:-out)*52,-28);
+      label(en?(side<0?'Left Glue Dots':'Right Glue Dots'):(side<0?'左侧点胶':'右侧点胶'),p,(Math.min(p[0],w-p[0])>97?out:-out)*52,-28);
     }
     line(at(-27,-39,34),at(22,-39,34),red,3.5);
-    label('排线口禁胶',at(-2.5,-39,34),0,-33,true);
+    label(en?'No Glue at FPC':'排线口禁胶',at(-2.5,-39,34),0,-33,true);
   }
 }
 
@@ -1808,12 +1810,21 @@ cv.onkeydown=e=>{
 
 function syncFinishBtn(){
   press($('finishBtn'),!useStudioFinish);
-  $('finishBtn').textContent=useStudioFinish?'工程色':'实物黑';
-  if(mode===0)$('badge').textContent=glass?(size+' mm · '+(useStudioFinish?'哑光黑实物':'工程分区色')):'已移开棱镜 · 查看开窗';
+  const en=lang==='en';
+  $('finishBtn').textContent=en?(useStudioFinish?'Eng Color':'Matte Black'):(useStudioFinish?'工程色':'实物黑');
+  if(mode===0&&!fixing)$('badge').textContent=glass
+    ?(size+' mm · '+(en?(useStudioFinish?'Matte Black':'Eng Colors'):(useStudioFinish?'哑光黑实物':'工程分区色')))
+    :(en?'Prism Hidden · Optical Window':'已移开棱镜 · 查看开窗');
 }
 $('finishBtn').onclick=()=>{useStudioFinish=!useStudioFinish;syncFinishBtn();request()};
 
-function stop(){cancelAnimationFrame(anim);anim=0;$('play').textContent=mode===1?'演示拆装':mode===2?'演示装螺母':mode===3?'演示组装':'演示退螺丝'}
+function stop(){
+  cancelAnimationFrame(anim);anim=0;
+  const en=lang==='en';
+  $('play').textContent=en
+    ?(mode===1?'Play Explode':mode===2?'Play Nuts':mode===3?'Play Joint':'Play Screw')
+    :(mode===1?'演示拆装':mode===2?'演示装螺母':mode===3?'演示组装':'演示退螺丝');
+}
 function move(n){
   amt=clamp(n,0,100);$('progress').value=amt;$('value').textContent=Math.round(amt)+'%';
   $('state').textContent=mode===1?(amt<1?'棱镜已取下 · 四点锁紧':amt<20?'第一步 · 向外退出四颗螺丝':amt<48?'第二步 · 垂直提起上盖':'第三步 · 观察屏幕、托盘、主板与铜柱位置'):
@@ -1834,13 +1845,95 @@ function animateProgressTo(target){
   anim=requestAnimationFrame(step);
 }
 
+const metaEn=[
+  null,
+  ['Exploded Assembly','With the prism removed, inspect the stacking order of lid, 480×480 LCD, tray, PCB, and four M3 standoffs.',
+   [['screw','M2×6 · 4 pcs'],['nut','M2 · 4 pcs'],['upper','M3×11+6'],['lower','M3×16'],['Tray & Base','M3×8 · 8 pcs']],
+   'Assembly Order',
+   ['Drop four M2 hex nuts into the top slots of the empty base first, then assemble PCB, tray, and J4 FPC outside.',
+    'Unpowered, dot low-temp hot glue along left/right LCD-to-tray seams (avoid active display, backlight, and FPC exit).',
+    'Lower the assembly 3 mm rearward into the base, then slide forward toward the USB-C cutout.',
+    'Fasten base and lid screws, stick four corner pads, and place the prism last.'],
+   'Exploded spacing is illustrative only. Always disconnect USB and battery before disassembly.',
+   [[0,'Locked'],[20,'Screws'],[48,'Lid Off'],[100,'Exploded']]],
+  ['Base Interior Layout','Scrub the timeline to see four M2 nuts drop vertically into the narrow top slots before installing the tray.',
+   [['cell','50×34×5.2 mm'],['speaker','28×14×5 mm'],['Spk-to-PCB','1.5 mm'],['Sound Vents','5×1.6×10'],['Wall Thick','2.4 mm']],
+   'Pre-Assembly',
+   ['Insert M2 nuts point-down with threads facing the side wall until seated in the V-bottom.',
+    'Lightly thread M2×6 screws 1–2 turns from outside before flipping the base so nuts do not fall out.',
+    'Attach two 26×10 mm Velcro strips for the battery, clearing the SW2 reset hole. Remove battery while gluing.',
+    'With base upright, remove temp screws, drop lid tabs into wide slots, and tighten diagonally.'],
+   'Verify J2 battery polarity with a multimeter first: Pin 1 = GND (−), Pin 2 = VBAT (+). Speaker on J5, NTC on J6.',
+   [[0,'Top Load'],[100,'Nuts Seated']]],
+  ['M2 Lock Joint Trial','Print both trial pieces at 100% scale first to verify fit: drop nut, seat lid tab, and lock with countersunk screw.',
+   [['walltest','19×6.95×13'],['hooktest','19×15.4×2.55'],['screw','M2×6 · 1 pc'],['nut','4.0 AF · 1.6t']],
+   'Fit Check',
+   ['Print 1 wall block and 1 lid tab at 100% scale.',
+    'Seat the M2 nut point-down into the narrow inner slot.',
+    'Thread the M2×6 screw by hand and tug the tab to confirm zero spin or pull-out before full shell print.'],
+   'If the nut spins or the tab cracks, tune slicer flow/XY compensation before printing the full enclosure.',
+   [[0,'Insert Nut'],[32,'Seat Tab'],[66,'Lock Screw'],[100,'Locked']]],
+  ['Lock Joint Cutaway','Sectioned along the rear-right screw axis to verify 90° countersunk head alignment through the lid tab into the nut.',
+   [['cuts','90° · 6 mm'],['Head Dia','3.8–4.0 mm'],['cutn','4.0 AF · 1.6t'],['Top Entry','5.28×2.40'],['Slot Width','4.28×1.90'],['Tab Thick','2.55 mm']],
+   'Inspection Points',
+   ['Switch to Left view to inspect coaxial alignment through both parts.',
+    'Scrub slider outward to inspect 90° countersunk seating.',
+    'V-bottom sets height while straight walls keep the hex nut from spinning.'],
+   'Threads omitted in cutaway. Use standard M2×6 machine countersunk screws only (no self-tapping screws).',
+   [[0,'Seated'],[100,'Screw Out']]],
+  ['Power Key · B3 Guide','Sectioned along SW1 axis showing plunger travel. Click "B3 Only" at top-right to inspect print orientation.',
+   [['keycap','345 Silicone Cap'],['keyrod','Shaft Ø2.90'],['keyguide','Ø12.1 × 7.70'],['Bore Dia','Ø3.60 mm'],['Shoulder','Ø9.0 × 1.50'],['Dry Stop','0.80 mm']],
+   'Print & Install',
+   ['Print B3 flat large-opening down with tube & embossed "B3" up (0.10 mm layer height recommended).',
+    'Snap 345 cap from outside, insert plunger flat-end to cap, slide B3 tube facing SW1.',
+    'Dry-fit unpowered to verify crisp click & rebound, remove PCB, then dot 2–3 tiny spots of gel CA glue on outer rim seam.'],
+   '0.80 mm is empty-shell stop only. Release on crisp SW1 click; keep glue strictly out of the guide bore.',
+   []]
+];
+const fixingsEn={
+  battery:{
+    title:'Battery · Adhesive Velcro',badge:'Battery Fix · Inner Top View',
+    intro:'Battery hidden to show base floor. Dashed outline marks cell footprint; amber bars show the two Velcro strips (USB-C wall at bottom).',
+    spec:[['Material','26 × 10 mm × 2 sets'],['Spacing','±13 mm from cell center'],['Cell Axis','Front-to-back'],['Strip Axis','Parallel to USB-C wall']],
+    steps:['Disconnect USB and battery; dry-fit cell centered on base floor.',
+           'Align strips parallel to the front USB-C wall on base floor and cell back.',
+           'Install battery only after all glues fully cure. Tape NTC thermistor tightly to cell.'],
+    note:'Keep clear of SW2 reset hole, screw bosses, and wires. Verify J2 polarity (Pin 1 −, Pin 2 +) before plugging in.'
+  },
+  guide:{
+    title:'B3 Guide · Gel CA Glue (502)',badge:'B3 Guide Fix · Axial Section',
+    intro:'Amber dots show outer seam tack points. Use minimal gel CA around the outer rim so the plunger glides freely.',
+    spec:[['keyguide','Large end to front wall'],['keyrod','Thin tip to SW1'],['Amount','2–3 tiny gel dots'],['Check','Crisp click & rebound']],
+    steps:['Disconnect USB & battery; dry-fit B3 guide and PCB.',
+           'Confirm zero SW1 preload and smooth return, then remove PCB and battery.',
+           'In a ventilated area, dot gel CA strictly on outer rim seam; retest rebound after full cure.'],
+    note:'Keep mating face, bore, plunger, and silicone cap completely glue-free. Remove PCB before gluing.'
+  },
+  screen:{
+    title:'D395 LCD · Hot-Melt Glue',badge:'LCD Fix · Display Up',
+    intro:'Tack only along left and right outer seams where the LCD meets the tray—never seal all four sides.',
+    spec:[['lcd','Left & right edge tacks'],['tray','2 insulation strips/side'],['Tool','Low-temp glue gun'],['FPC Exit','Facing front edge']],
+    steps:['Place insulation strips, center LCD, route FPC (LCD 1 → J4 40) and lock J4 without tension.',
+           'Unpowered with battery removed, apply small low-temp hot-glue dots along left/right side seams.',
+           'After cooling, verify zero shift and test-fit the lid so glue dots do not interfere.'],
+    note:'Never touch screen with nozzle. Keep clear of active area, backlight, FPC exit, J4 latch, and screw holes.'
+  }
+};
+const partNameEn={
+  screw:'M2×6 Screw',nut:'M2 Hex Nut',upper:'Upper Standoff',lower:'Lower Standoff',
+  cell:'523450 Battery',speaker:'8Ω 1W Speaker',walltest:'Wall Trial',hooktest:'Tab Trial',
+  cuts:'M2×6 Screw',cutn:'M2 Hex Nut',keycap:'345 Cap',keyrod:'Plunger',keyguide:'B3 Guide',
+  lcd:'D395 LCD',tray:'LCD Tray'
+};
+
 function choose(i,only=false,instant=false,preserveFinish=false,fix=null){
+  const en=lang==='en';
   fixing=fix;
   $('fixTabs').hidden=!fix;
   $('nav').hidden=$('calloutBtn').hidden=!!fix;
-  $('fixBtn').textContent=fix?'退出图示':'固定位置';
+  $('fixBtn').textContent=fix?(en?'Exit Fixing':'退出图示'):(en?'Fixing':'固定位置');
   $('fixBtn').setAttribute('aria-expanded',String(!!fix));
-  $('stageHint').textContent=fix?'橙色固定 · 红色避让':'拖动 360° 旋转 · 点击零件联动主板';
+  $('stageHint').textContent=fix?(en?'Amber = glue/tape · Red = keep clear':'橙色固定 · 红色避让'):(en?'Drag 360° to orbit · Click part to locate on PCB':'拖动 360° 旋转 · 点击零件联动主板');
   tabs('fixTabs',fixKeys.indexOf(fix));
   $('caseSheet').querySelector('.config-scroll').scrollTop=0;
   guideOnly=i===5&&only;
@@ -1848,34 +1941,49 @@ function choose(i,only=false,instant=false,preserveFinish=false,fix=null){
   if(!preserveFinish)useStudioFinish=(i===0);
   $('guideOnly').hidden=i!==5||!!fix;
   $('guideFile').hidden=i!==5;
-  $('guideOnly').textContent=guideOnly?'看剖面':'单看 B3';
+  $('guideOnly').textContent=guideOnly?(en?'Cutaway':'看剖面'):(en?'B3 Only':'单看 B3');
   $('sizesBox').hidden=!!fix||i>=2; // Show prominent Apple size tiles cleanly in Assembly & Exploded views
   mode=i;stop();tabs('nav',i);
-  let [title,intro,spec,heading,steps,note,milestones]=meta[i]||[];
+  let [title,intro,spec,heading,steps,note,milestones]=(en?metaEn:meta)[i]||[];
   if(i===0){
-    title=size+' mm 全息鱼缸';
-    intro='480×480 方屏向上投影至 45° K9 立方分光棱镜。三种棱镜规格共用底壳与屏托，只需按实测尺寸选配上盖。';
-    heading='选型与试装';
-    spec=[['含棱镜总高',(45.2+size).toFixed(1)+' mm'],['壳身占地','82 × 93 mm'],['开窗中心跨度',(size-5)+' × '+(size-5)+' mm'],['实心玻璃估重','~'+Math.round(size**3*0.0025)+' g'],['挡角内距',(size+1)+' × '+(size+1)+' mm'],['盖厚 / 单侧余量','5.0 / 0.5 mm']];
-    steps=['先用卡尺实测 45° 分光棱镜边长，再选择对应的 50 / 60 / 70 mm 上盖。','四角承重台贴 5×5×0.8 mm 等厚防滑软垫，严禁由屏幕玻璃直接承重。','建议先打印「锁点与按键试片」确认 M2 螺母与 345 按键手感，再打印整壳。'];
-    note='70 mm 实心玻璃重约 858 g（按 2.50 g/cm³ 估算）。请先用等重物试压空壳；搬动或开盖前务必先取下棱镜。';
+    if(en){
+      title=size+' mm Holographic Tank';
+      intro='480×480 square LCD projects upward into a 45° K9 beam-splitter prism. Base & tray are universal—print only the matching lid.';
+      heading='Sizing & Fit';
+      spec=[['Total Height',(45.2+size).toFixed(1)+' mm'],['Footprint','82 × 93 mm'],['Optical Window',(size-5)+' × '+(size-5)+' mm'],['Est. Glass Wt','~'+Math.round(size**3*0.0025)+' g'],['Corner Span',(size+1)+' × '+(size+1)+' mm'],['Lid / Clearance','5.0 / 0.5 mm']];
+      steps=['Measure your 45° prism edge with calipers before picking the 50, 60, or 70 mm lid.','Stick 5×5×0.8 mm corner pads on the lid rests—never load glass weight directly onto the LCD.','Print the M2 lock & 345 button trial pack first to verify tolerances before printing the full shell.'];
+      note='A 70 mm solid K9 prism weighs ~858 g (2.50 g/cm³). Test-load the empty shell first and always remove glass before moving or opening.';
+    }else{
+      title=size+' mm 全息鱼缸';
+      intro='480×480 方屏向上投影至 45° K9 立方分光棱镜。三种棱镜规格共用底壳与屏托，只需按实测尺寸选配上盖。';
+      heading='选型与试装';
+      spec=[['含棱镜总高',(45.2+size).toFixed(1)+' mm'],['壳身占地','82 × 93 mm'],['开窗中心跨度',(size-5)+' × '+(size-5)+' mm'],['实心玻璃估重','~'+Math.round(size**3*0.0025)+' g'],['挡角内距',(size+1)+' × '+(size+1)+' mm'],['盖厚 / 单侧余量','5.0 / 0.5 mm']];
+      steps=['先用卡尺实测 45° 分光棱镜边长，再选择对应的 50 / 60 / 70 mm 上盖。','四角承重台贴 5×5×0.8 mm 等厚防滑软垫，严禁由屏幕玻璃直接承重。','建议先打印「锁点与按键试片」确认 M2 螺母与 345 按键手感，再打印整壳。'];
+      note='70 mm 实心玻璃重约 858 g（按 2.50 g/cm³ 估算）。请先用等重物试压空壳；搬动或开盖前务必先取下棱镜。';
+    }
     milestones=[];
   }
   if(fix){
-    ({title,intro,spec,steps,note}=fixings[fix]);
-    heading='固定步骤';milestones=[];
+    ({title,intro,spec,steps,note}=(en?fixingsEn:fixings)[fix]);
+    heading=en?'Fixing Steps':'固定步骤';milestones=[];
   }
-  for(const a of [50,60,70])parts['lid'+a].label=a+' mm 上盖';
+  for(const a of [50,60,70])parts['lid'+a].label=a+' mm '+(en?'Lid':'上盖');
   for(const b of $('sizes').children)press(b,Number(b.dataset.size)===size);
-  $('package').textContent='下载 '+size+' mm 外壳打印包';
-  $('dlTabPkgName').textContent=size+' mm 完整外壳打印包';
-  $('mobPkgBtn').textContent='下载 '+size+'mm';
+  $('package').textContent=en?'Download '+size+' mm Enclosure Pack':'下载 '+size+' mm 外壳打印包';
+  $('dlTabPkgName').textContent=en?size+' mm Full Enclosure Pack':size+' mm 完整外壳打印包';
+  $('mobPkgBtn').textContent=(en?'Get ':'下载 ')+size+'mm';
   $('caseSheetTitle').textContent=title;
-  $('caseSheetSub').textContent=fix?'固定位置 · 点开查看用量与注意事项':'0'+(i+1)+'/06 · 规格、步骤与打印包';
-  $('locateBoard').innerHTML='<span>'+['查看 PCB 主板焊接图','定位 J4 屏幕 40P 排线座','核对 J2 电池极性（1 负 2 正）','查看 PCB 主板焊接图','查看 PCB 主板焊接图','定位主板 SW1 电源键'][i]+'</span><span>→</span>';
+  $('caseSheetSub').textContent=fix?(en?'Fixing points · Tap for details':'固定位置 · 点开查看用量与注意事项'):'0'+(i+1)+'/06 · '+(en?'Specs, steps & downloads':'规格、步骤与打印包');
+  const locLabels=en
+    ?['Open PCB Soldering Lab','Locate J4 40P LCD Header','Check J2 Battery Polarity (1− / 2+)','Open PCB Soldering Lab','Open PCB Soldering Lab','Locate SW1 Power Switch']
+    :['查看 PCB 主板焊接图','定位 J4 屏幕 40P 排线座','核对 J2 电池极性（1 负 2 正）','查看 PCB 主板焊接图','查看 PCB 主板焊接图','定位主板 SW1 电源键'];
+  $('locateBoard').innerHTML='<span>'+locLabels[i]+'</span><span>→</span>';
   $('locateBoard').onclick=()=>{setSheet(false);goBoard(['J1','J4','J2','J1','J1','SW1'][i])};
-  $('badge').textContent=fix?fixings[fix].badge:[size+' mm · '+(useStudioFinish?'哑光黑实物':'工程分区色'),size+' mm 分层拆装','底壳内部布局','锁点两件试片','螺丝轴线剖面',guideOnly?'B3 导套打印方向':'SW1 · B3 剖面'][i];
-  $('eyebrow').textContent=fix?'0'+(fixKeys.indexOf(fix)+1)+' / 03 · 固定位置':'0'+(i+1)+' / 06 · 硬件结构';
+  const badgeList=en
+    ?[size+' mm · '+(useStudioFinish?'Matte Black':'Eng Colors'),size+' mm Exploded','Base Interior','Lock Joint Trial','Screw Cutaway',guideOnly?'B3 Print Orientation':'SW1 · B3 Cutaway']
+    :[size+' mm · '+(useStudioFinish?'哑光黑实物':'工程分区色'),size+' mm 分层拆装','底壳内部布局','锁点两件试片','螺丝轴线剖面',guideOnly?'B3 导套打印方向':'SW1 · B3 剖面'];
+  $('badge').textContent=fix?(en?fixingsEn[fix].badge:fixings[fix].badge):badgeList[i];
+  $('eyebrow').textContent=fix?'0'+(fixKeys.indexOf(fix)+1)+' / 03 · '+(en?'Fixing Points':'固定位置'):'0'+(i+1)+' / 06 · '+(en?'Hardware Structure':'硬件结构');
   $('title').textContent=title;$('intro').textContent=intro;$('stepsTabBtn').textContent=heading;
   $('spec').replaceChildren();
   for(const [k,v] of spec){
@@ -1883,11 +1991,11 @@ function choose(i,only=false,instant=false,preserveFinish=false,fix=null){
     const isPart=Boolean(engPalette[k]);
     cell.className='metric'+(isPart?' linkable':'');
     if(isPart){
-      cell.title='点击高亮模型中的对应零件';
+      cell.title=en?'Click to highlight part in 3D':'点击高亮模型中的对应零件';
       cell.onclick=()=>{const tk=k==='screw'?'screw0':k==='nut'?'nut0':k;if(parts[tk])selectMesh(parts[tk])};
     }
     const lb=document.createElement('span');lb.className='m-label';
-    lb.innerHTML=isPart?'<i class="dot" style="background:'+engPalette[k][1]+'"></i>'+engPalette[k][0]:k;
+    lb.innerHTML=isPart?'<i class="dot" style="background:'+engPalette[k][1]+'"></i>'+(en&&partNameEn[k]?partNameEn[k]:engPalette[k][0]):k;
     const vl=document.createElement('span');vl.className='m-val'+(v.length>10?' compact':'');
     vl.textContent=v;
     cell.append(lb,vl);$('spec').append(cell);
@@ -2368,11 +2476,31 @@ function applyLang(next){
   $('importProgressBtn').textContent=en?'Import':'导入';
   const quickTx=en?{J1:'USB-C',J2:'Battery J2',J4:'LCD J4',J5:'Speaker',J6:'NTC',SW1:'Power'}:{J1:'USB-C',J2:'电池 J2',J4:'屏幕 J4',J5:'扬声器',J6:'温感',SW1:'电源键'};
   document.querySelectorAll('[data-jump]').forEach(b=>{if(quickTx[b.dataset.jump])b.textContent=quickTx[b.dataset.jump]});
-  $('package').textContent=en?'Download '+size+' mm Enclosure Pack':'下载 '+size+' mm 外壳打印包';
-  $('locateBoard').textContent=en?'Open PCB Soldering Lab →':'查看 PCB 主板焊接图 →';
+  const szLbl=document.querySelector('.size-section-label');
+  if(szLbl){szLbl.firstChild.textContent=en?'Select Prism Size':'选择分光棱镜规格';szLbl.querySelector('span').textContent=en?'Universal base & tray':'共用底壳与屏托'}
+  const fixLbl=en?[['Battery','Velcro'],['Guide','502'],['LCD','Hot Glue']]:[['电池','魔术贴'],['导套','502'],['屏幕','热熔胶']];
+  [...$('fixTabs').children].forEach((b,i)=>{if(fixLbl[i]){b.firstChild.textContent=fixLbl[i][0];const s=b.querySelector('span');if(s)s.textContent=fixLbl[i][1]}});
+  const dlInfo=en
+    ?[['dlTabPkg',size+' mm Full Enclosure Pack','Base, tray, lid, B3 guide, plunger & offboard BOM'],
+      ['dlTabTrial','Lock & Power Key Trial Pack','Verify M2 nut & 345 cap fit before full print'],
+      ['fixFile','Three Fixing Points Chart','Battery Velcro, B3 502 glue & LCD hot-glue zones'],
+      ['dlTabGuide','B3 Straight Power Guide','Print large-end down, tube & B3 text up (0.10 mm)']]
+    :[['dlTabPkg',size+' mm 完整外壳打印包','含底壳、屏托、对应上盖、B3 导套、顶杆与板外五金表'],
+      ['dlTabTrial','锁点与电源键试片包','打印整壳前先验证 M2 顶装螺母、盖舌与 345 按键公差'],
+      ['fixFile','三处固定位置图','电池魔术贴、B3 导套 502 胶点与屏幕热熔胶'],
+      ['dlTabGuide','B3 直管电源键导套','大口朝下、直管与 B3 凸字朝上打印（建议层高 0.10 mm）']];
+  for(const [id,t,s] of dlInfo){
+    const el=$(id);if(el){const st=el.querySelector('strong'),sm=el.querySelector('small');if(st)st.textContent=t;if(sm)sm.textContent=s}
+  }
+  $('caption').textContent=en?'Offline single-file · Unit mm · Test-load shell before glass':'离线单文件运行 · 尺寸单位 mm · 实心玻璃承重请先试压';
   $('memory').textContent=en?'Saved locally · Disconnect USB & battery':'进度存本机 · 焊前断 USB/电池';
   $('pcbFootMirror').textContent=en?'Back mirrored · USB-C down':'背面已镜像 · USB-C 朝下';
-  if(window.ready){updateProgressUI();if(!$('pcbPane').hidden)boardDraw()}
+  if(window.ready){
+    choose(mode,guideOnly,true,true,fixing);
+    syncFinishBtn();
+    updateProgressUI();
+    if(!$('pcbPane').hidden)boardDraw();
+  }
 }
 $('langBtn').onclick=()=>{applyLang(lang==='en'?'zh':'en');showToast(lang==='en'?'Switched to English UI':'已切换为中文界面')};
 
