@@ -158,6 +158,33 @@ static void test_outputs(void) {
     assert(collect_clicks(&bc, 3180, true, false) == 0);
     assert(collect_clicks(&bc, 3340, true, false) == 0);
     assert(collect_clicks(&bc, 3700, false, false) == 3);
+    assert(collect_clicks(&bc, 4000, true, false) == 0);
+    assert(collect_clicks(&bc, 4150, true, false) == 0);
+    assert(collect_clicks(&bc, 4300, true, false) == 0);
+    assert(collect_clicks(&bc, 4450, true, false) == 0);
+    assert(collect_clicks(&bc, 4810, false, false) == 4);
+
+    // Same decisions from SW1 and HTTP, including a mute while music is armed.
+    assert(def.double_key == KEY_BGM_TOGGLE && def.triple_key == KEY_NEXT_TRACK);
+    assert(music_action(BGM_TOGGLE, false, false, 35, false) == MUSIC_PLAY);
+    assert(music_action(BGM_TOGGLE, true, true, 35, false) == MUSIC_PAUSE);
+    assert(music_action(BGM_TOGGLE, true, false, 35, false) == MUSIC_PAUSE);
+    assert(music_action(BGM_TOGGLE, false, true, 35, false) == MUSIC_PLAY);
+    assert(music_action(BGM_NEXT, true, true, 35, false) == MUSIC_SKIP);
+    assert(music_action(BGM_NEXT, false, false, 35, false) == MUSIC_PLAY);
+    assert(music_action(BGM_ON, true, true, 35, false) == MUSIC_PLAY);
+    assert(music_action(BGM_OFF, false, false, 35, false) == MUSIC_PAUSE);
+    assert(settings_change(&cfg, TOGGLE_MUTE, 0) && cfg.volume == 0 && cfg.unmuted == 35);
+    assert(music_action(BGM_TOGGLE, false, false, cfg.volume, false) == MUSIC_PLAY);
+    assert(music_action(BGM_TOGGLE, true, false, cfg.volume, false) == MUSIC_PLAY);
+    assert(music_action(BGM_NEXT, true, true, cfg.volume, false) == MUSIC_PLAY);
+    assert(music_action(BGM_ON, false, false, cfg.volume, false) == MUSIC_PLAY);
+    assert(music_action(BGM_TOGGLE, false, false, cfg.volume, true) == MUSIC_BLOCKED);
+    assert(music_action(BGM_NEXT, true, true, 35, true) == MUSIC_BLOCKED);
+    assert(music_action(BGM_OFF, true, false, 35, true) == MUSIC_PAUSE);
+    assert(settings_change(&cfg, RESTORE_VOLUME, 0) && cfg.volume == 35);
+    assert(settings_change(&cfg, RESTORE_VOLUME, 0) && cfg.volume == 35);
+    puts("PASS SW1 and web music play/pause/next, independent mute, remembered volume and low-battery lockout");
     assert((TONE_SAMPLES+TONE_DRAIN)%160==0 && TONE_DRAIN>4*160);
     assert(volume_peak(0)==0 && volume_peak(TONE_SOFT)==512);
     assert(volume_peak(TONE_STANDARD)==2048 && volume_peak(TONE_HIGH)==4096);

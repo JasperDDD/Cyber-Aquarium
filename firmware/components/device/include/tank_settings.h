@@ -10,10 +10,11 @@ typedef enum {
     TOGGLE_MUTE, CYCLE_LIGHT, USER_DEFAULTS, SET_AMBIENT, FEED_TEST,
     LIGHT_NIGHT_CMD, THEME_CLASSIC, THEME_NIGHT, THEME_WARM, THEME_VIVID, TAP_GLASS,
     BGM_ON, BGM_OFF, BGM_NEXT, WINDOW_70, WINDOW_FULL, THOUGHTS_ON, THOUGHTS_OFF, LIGHT_DUTY,
-    PREVIEW_BOOT, PREVIEW_SHUTDOWN, AP_AUTO_ON, AP_AUTO_OFF, AP_WAKE
+    PREVIEW_BOOT, PREVIEW_SHUTDOWN, AP_AUTO_ON, AP_AUTO_OFF, AP_WAKE,
+    BGM_TOGGLE, RESTORE_VOLUME
 } OutputCommand;
 
-enum { KEY_LIGHT, KEY_MUTE, KEY_ECO, KEY_HOTSPOT, KEY_NEXT_TRACK, KEY_NONE_ASSIGNED };
+enum { KEY_LIGHT, KEY_BGM_TOGGLE, KEY_ECO, KEY_HOTSPOT, KEY_NEXT_TRACK, KEY_NONE_ASSIGNED };
 enum { TANK_SETTINGS_SCHEMA = 2, AP_IDLE_SLEEP_MS = 180000 };
 
 // Explicit schema=2 NVS blob persisting 5%-100% brightness, theme, window, thoughts, volume & AP sleep.
@@ -29,7 +30,7 @@ static inline TankSettings tank_defaults(void) {
         .schema = TANK_SETTINGS_SCHEMA, .timer = 5,
         .duty = 1024, .theme = 3, .bold = 0, .lens = 0, .fixed = 0, .thoughts = 1,
         .volume = 50, .unmuted = 50, .ap_auto = 1,
-        .double_key = KEY_MUTE, .triple_key = KEY_NEXT_TRACK,
+        .double_key = KEY_BGM_TOGGLE, .triple_key = KEY_NEXT_TRACK,
     };
 }
 static inline bool settings_valid(TankSettings p) {
@@ -56,6 +57,7 @@ static inline bool settings_change(TankSettings *p, OutputCommand cmd, unsigned 
         case SET_DOUBLE: if (value > KEY_NONE_ASSIGNED) return false; n.double_key = (uint8_t)value; break;
         case SET_TRIPLE: if (value > KEY_NONE_ASSIGNED) return false; n.triple_key = (uint8_t)value; break;
         case TOGGLE_MUTE: n.volume = n.volume ? 0 : n.unmuted; break;
+        case RESTORE_VOLUME: if (!n.volume) n.volume = n.unmuted; break;
         case CYCLE_LIGHT: n.duty = n.duty >= 1024 ? 256 : (n.duty + 256 > 1024 ? 1024 : n.duty + 256); break;
         case SPEAKER_VOLUME:
             if (value > 100) return false;
@@ -98,6 +100,20 @@ static inline uint32_t light_limit_ms(TankSettings p, bool low) {
     static const uint16_t seconds[]={20,60,300,600,1800,0};
     return low || p.timer>=6 ? 20000u : 1000u*seconds[p.timer];
 }
+typedef enum { MUSIC_BLOCKED, MUSIC_PLAY, MUSIC_PAUSE, MUSIC_SKIP } MusicAction;
+
+// Use the requested state while the I2S worker is starting or fading out.
+// A muted player needs a play command, even when it was previously enabled.
+static inline MusicAction music_action(OutputCommand cmd, bool wanted, bool playing,
+                                       unsigned volume, bool low) {
+    bool enabled = wanted && volume != 0;
+    if (cmd == BGM_OFF || (cmd == BGM_TOGGLE && enabled)) return MUSIC_PAUSE;
+    if (low) return MUSIC_BLOCKED;
+    if (cmd == BGM_NEXT && enabled && playing) return MUSIC_SKIP;
+    if (cmd == BGM_NEXT || cmd == BGM_TOGGLE || cmd == BGM_ON) return MUSIC_PLAY;
+    return MUSIC_BLOCKED;
+}
+
 typedef struct { uint32_t last; unsigned count; } ButtonClicks;
 static inline unsigned collect_clicks(ButtonClicks *b, uint32_t now, bool click, bool held) {
     if (click) {

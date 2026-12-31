@@ -60,6 +60,8 @@ typedef struct {
 bool bgm_init(BgmPlayer *p, const uint8_t *data, size_t size);
 void bgm_seed(BgmPlayer *p, uint32_t seed);
 void bgm_start_random(BgmPlayer *p);
+// Called only by the playback task after acquiring the I2S output.
+void bgm_start_or_resume(BgmPlayer *p);
 void bgm_request_next(BgmPlayer *p);
 void bgm_request_stop(BgmPlayer *p);
 

@@ -129,6 +129,21 @@ void bgm_start_random(BgmPlayer *p) {
     pick_next_track(p);
 }
 
+void bgm_start_or_resume(BgmPlayer *p) {
+    if (!p || !p->tracks) return;
+    if (p->current_track >= p->tracks) {
+        bgm_start_random(p);
+        return;
+    }
+    // Preserve the decoder history, partially consumed slice and shuffle bag.
+    // Restart the gain ramp from silence after the previous 60 ms fade-out.
+    p->stopping = false;
+    p->stop_fade = p->skip_fade = 0;
+    p->cur_gain = 0;
+    if (p->gap_remaining || p->sample_pos >= p->info[p->current_track].n_samples)
+        pick_next_track(p);
+}
+
 void bgm_request_next(BgmPlayer *p) {
     if (!p || !p->tracks || p->stopping) return;
     if (p->gap_remaining > 0 || p->current_track >= p->tracks) {

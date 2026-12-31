@@ -300,7 +300,7 @@ input[type=range]::-moz-range-thumb{
 @keyframes eq{0%,100%{height:4px}50%{height:16px}}
 .bgm-info{flex:1;min-width:0}
 .bgm-info b{display:block;font-size:14px;font-weight:630}
-.bgm-info small{display:block;font-size:12px;color:var(--sub);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bgm-info small{display:block;font-size:12px;color:var(--sub);margin-top:1px;line-height:1.45}
 .bgm-btns{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .bgm-btns button{min-height:34px;padding:0 11px;font-size:12.5px}
 
@@ -711,7 +711,7 @@ footer{
       </div>
       <div class="bgm-btns">
        <button type="button" class="btn-outline" id="bgmNext" disabled>下一首</button>
-       <button type="button" class="btn-primary" id="bgmToggle" disabled>开启 BGM</button>
+       <button type="button" class="btn-primary" id="bgmToggle" disabled>播放配乐</button>
       </div>
      </div>
 
@@ -757,8 +757,8 @@ footer{
      </div>
      <div class="gesture-grid">
       <div class="gesture-item"><b>单击</b>熄屏休眠 / 平滑淡入唤醒</div>
-      <div class="gesture-item"><b>双击</b>亮屏下一键静音 / 恢复音量</div>
-      <div class="gesture-item"><b>三击</b>随机切歌，或直接开启 BGM</div>
+      <div class="gesture-item"><b>双击</b>亮屏播放 / 暂停配乐</div>
+      <div class="gesture-item"><b>三击</b>播放时切歌，否则开始播放</div>
       <div class="gesture-item"><b>四击</b>临时唤醒自身热点 3 分钟</div>
       <div class="gesture-item" style="grid-column:1/-1"><b>长按 2 秒松手</b>安全关机并切断主电源</div>
      </div>
@@ -1142,14 +1142,13 @@ for(const b of panelButtons)b.onclick=()=>control(b.dataset.action);
 /* ==================== VOLUME ==================== */
 const levels=[...document.querySelectorAll('#volume button')];
 const slider=$('volumeRange');
-let draft=null,unmuted=50,volumeTimer;
+let draft=null,volumeTimer;
 
 function displayVolume(m,blocked){
  const ok=Number.isInteger(m.volume);
  $('speakerVolume').hidden=!ok;
  if(!ok)return;
  const v=draft??m.volume;
- if(m.volume>0)unmuted=m.volume;
  if(draft===null)slider.value=v;
  paintRange(slider);
  $('volumeValue').textContent=v+'%';
@@ -1158,7 +1157,7 @@ function displayVolume(m,blocked){
  slider.disabled=locked;
  $('quieter').disabled=locked||v===0;
  $('louder').disabled=locked||v===100;
- $('mute').disabled=locked;
+ $('mute').disabled=locked||draft!==null;
  $('mute').setAttribute('aria-pressed',String(v===0));
  $('mute').textContent=v===0?'恢复声音':'静音';
  for(const b of levels){
@@ -1185,8 +1184,24 @@ slider.onpointercancel=()=>{draft=null;enable()};
 slider.onblur=()=>{if(draft!==null)commitVolume()};
 $('quieter').onclick=()=>adjust((draft??state.outputs.volume)-5,180);
 $('louder').onclick=()=>adjust((draft??state.outputs.volume)+5,180);
-$('mute').onclick=()=>adjust((draft??state.outputs.volume)===0?unmuted:0);
+$('mute').onclick=()=>control('toggle_mute');
 for(const b of levels)b.onclick=()=>adjust(Number(b.dataset.volume));
+
+// Both buttons toggle on the device, even if SW1 changed the state since the last poll.
+function musicView(m,battery){
+ const enabled=!!m.bgm_wanted&&m.volume>0;
+ const track=m.bgm_track?'第 '+m.bgm_track+' / '+m.bgm_tracks+' 首':m.bgm_tracks+' 首随机轮播';
+ const playing=enabled&&m.bgm_playing&&!battery?.low;
+ let label,detail;
+ if(!m.bgm_tracks){label='未加载';detail='可上传 bgm .aq 配乐包'}
+ else if(m.audio_error){label='不可用';detail='请检查音频输出'}
+ else if(battery?.low){label='低电保护';detail=enabled?'电量回升后续播':'电量回升后可播'}
+ else if(m.volume===0){label='已静音';detail='播放即恢复音量'}
+ else if(playing){label='播放中';detail=track}
+ else if(enabled){label='待播放';detail=m.backlight?'正在准备音频':'亮屏后自动播放'}
+ else{label=m.bgm_track?'已暂停':'未播放';detail=track}
+ return {enabled,playing,label,detail};
+}
 
 /* ==================== STATE & CONTROLS ==================== */
 function enable(){
@@ -1228,16 +1243,14 @@ function enable(){
  const hasBgm=(m.bgm_tracks??0)>0;
  $('bgmChannel').hidden=!hasBgm;
  if(hasBgm){
-  const b=state.battery;
-  $('bgmChannel').classList.toggle('playing',!!m.bgm_playing);
-  $('bgmToggle').textContent=m.bgm_wanted?'停止 BGM':'开启 BGM';
-  $('bgmToggle').className=m.bgm_wanted?'btn-warn':'btn-primary';
-  $('bgmToggle').disabled=blocked||m.audio_error||toneBusy||(!m.bgm_wanted&&m.volume===0);
-  $('bgmNext').disabled=blocked||m.audio_error||!m.bgm_playing;
-  $('bgmState').textContent=m.audio_error?'音频暂不可用':
-   m.bgm_playing?'随机播放中 · 第 '+(m.bgm_track||1)+' / '+m.bgm_tracks+' 首':
-   m.bgm_wanted?(b?.low?'低电量已暂停，充电后恢复':!m.backlight?'已开启 · 亮屏后自动播放':m.volume===0?'已静音 · 调高音量即可播放':'准备播放中…'):
-   m.volume===0?'当前已静音 · 调高音量后可开启':'已关闭 · '+m.bgm_tracks+' 首配乐随机轮播';
+  const music=musicView(m,state.battery);
+  const locked=blocked||m.audio_error||toneBusy||draft!==null;
+  $('bgmChannel').classList.toggle('playing',music.playing);
+  $('bgmToggle').textContent=music.enabled?'暂停配乐':m.bgm_track?'继续播放':'播放配乐';
+  $('bgmToggle').className=music.enabled?'btn-warn':'btn-primary';
+  $('bgmToggle').disabled=locked||(!music.enabled&&state.battery?.low);
+  $('bgmNext').disabled=locked||!music.playing;
+  $('bgmState').textContent=music.label+' · '+music.detail;
  }
  displayVolume(m,blocked);
  const toneDis=blocked||m.audio_error||m.audio_active||m.backlight||m.volume===0||draft!==null;
@@ -1252,7 +1265,7 @@ function enable(){
   b.low?'等待低压再次确认':'已开启，跟随当前音量';
  $('warningState').textContent='低电确认 15 秒后响两声，不主动熄屏。常规间隔 2 分钟，≤ 3.50 V 时 1 分钟。'
    +' · '+alertState+'（本次已提醒 '+(m.warnings_sent??0)+' 次）';
- $('soundState').textContent=m.audio_error?'扬声器暂不可用':m.bgm_playing?'正在播放背景音乐':m.backlight?'熄屏后可试听提示音':m.audio_active?'正在输出音频':m.volume===0?'已静音':'已空闲 · 可试听提示音';
+ $('soundState').textContent=m.audio_error?'扬声器暂不可用':m.volume===0?'扬声器已静音':m.bgm_playing&&m.bgm_wanted?'正在播放背景音乐':m.backlight?'熄屏后可试听提示音':m.audio_active?'正在输出音频':'已空闲 · 可试听提示音';
  $('lightState').textContent=m.panel_error?'屏幕驱动异常':noReef?'动画资源未加载 · 请上传 reef .aq':m.backlight?(m.still?'静止对照 · 显示局域网地址':'动画播放中 · '+(m.lens_mm===80?'满屏 480×480':m.lens_mm+' mm 开窗')):m.scanning?'已熄屏 · 扫描同步正常':'等待画面刷新';
 }
 
@@ -1267,7 +1280,7 @@ async function control(action){
   if(action.startsWith('light:')&&reply.outputs.target_1024!==Number(action.slice(6)))throw Error('背光回读不一致，请刷新确认。');
   show(reply,false);
   let text='';
-  if(action.startsWith('volume:')){
+  if(action.startsWith('volume:')||action==='toggle_mute'){
    text=reply.outputs.volume?'扬声器音量已设为 '+reply.outputs.volume+'%':'扬声器已静音';
   }else if(action.startsWith('light:')){
    text='背光目标已设为 '+dutyToPct(reply.outputs.target_1024)+'%'+(reply.outputs.backlight?'，正在平滑过渡':'，下次亮屏生效');
@@ -1279,8 +1292,8 @@ async function control(action){
     ap_auto_off:'已设为自身热点始终开启',
     ap_wake:'已临时唤醒自身热点 3 分钟',
     tone:'提示音已发送，请听扬声器发声',
-    bgm_on:'已开启随机背景音乐',
-    bgm_off:'已柔和停止背景音乐',
+    bgm_toggle:reply.outputs.bgm_wanted?(reply.outputs.backlight?'已开启配乐':'亮屏后自动播放'):'已暂停配乐',
+    bgm_off:'已暂停配乐',
     bgm_next:'已随机切换至下一首配乐',
     display_defaults:'已恢复默认光学与画面设置'
    };
@@ -1298,7 +1311,7 @@ $('prepOtaBtn').onclick=async()=>{
  if(state.outputs?.bgm_wanted)await control('bgm_off');
  if(state.outputs?.backlight)await control('screen_off');
 };
-$('bgmToggle').onclick=()=>control(state.outputs.bgm_wanted?'bgm_off':'bgm_on');
+$('bgmToggle').onclick=()=>control('bgm_toggle');
 $('bgmNext').onclick=()=>control('bgm_next');
 $('tone').onclick=()=>control('tone');
 $('chartDetails').ontoggle=()=>{if($('chartDetails').open)drawChart()};
@@ -1511,8 +1524,9 @@ function show(a,isPoll=true){
   $('heroDutyTag').textContent=m.backlight?Math.round(m.duty_1024*100/1024)+'% 背光':'休眠';
   $('heroOptics').textContent=(m.lens_mm===80?'满屏 480×480':m.lens_mm+' mm 开窗')+' · '+(m.bold?'加粗线条':'原始线条');
   $('heroVolTag').textContent='音量 '+(m.volume??'—')+'%';
-  $('heroBgm').textContent=!(m.bgm_tracks>0)?'未加载':m.bgm_playing?'播放中':m.volume===0?'已静音':'已关闭';
-  $('heroBgmSub').textContent=!(m.bgm_tracks>0)?'可上传 bgm .aq 配乐包':m.bgm_playing?'第 '+(m.bgm_track||1)+' / '+m.bgm_tracks+' 首 · 随机轮播':m.bgm_tracks+' 首配乐待命';
+  const music=musicView(m,a.battery);
+  $('heroBgm').textContent=music.label;
+  $('heroBgmSub').textContent=music.detail;
 
   fillKv('pipeGrid',[
    ['目标帧率',(m.target_fps??'—')+' FPS'],

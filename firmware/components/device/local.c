@@ -634,6 +634,7 @@ static esp_err_t request(httpd_req_t *r) {
         else if (!strcmp(action, "screen_off")) cmd = PANEL_OFF;
         else if (!strncmp(action, "volume:", 7) && parse_volume(action+7, &value))
             cmd = SPEAKER_VOLUME;
+        else if (!strcmp(action, "toggle_mute")) cmd = TOGGLE_MUTE;
         else if (!strcmp(action, "tone")) cmd = SPEAKER_TONE;
         else if (!strcmp(action, "tone_soft")) cmd = SPEAKER_SOFT;
         else if (!strcmp(action, "tone_high")) cmd = SPEAKER_HIGH;
@@ -664,6 +665,7 @@ static esp_err_t request(httpd_req_t *r) {
         else if (!strcmp(action, "tap_glass")) cmd = TAP_GLASS;
         else if (!strcmp(action, "preview_boot")) cmd = PREVIEW_BOOT;
         else if (!strcmp(action, "preview_shutdown")) cmd = PREVIEW_SHUTDOWN;
+        else if (!strcmp(action, "bgm_toggle")) cmd = BGM_TOGGLE;
         else if (!strcmp(action, "bgm_on")) cmd = BGM_ON;
         else if (!strcmp(action, "bgm_off")) cmd = BGM_OFF;
         else if (!strcmp(action, "bgm_next")) cmd = BGM_NEXT;

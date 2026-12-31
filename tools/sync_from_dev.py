@@ -15,14 +15,12 @@ SOURCES = (
     "apps/tank/main/duo/reef_clips.h",
     "apps/tank/main/duo/reef_pet.h",
     "apps/tank/main/duo/reef_world.h",
-    "apps/tank/main/duo/bgm_qoa.h",
     "components/aquarium/world.c",
     "components/aquarium_power/boot_hold.c",
     "components/aquarium_power/include/aquarium_power.h",
     "components/aquarium_power/key.h",
     "components/aquarium_power/power.c",
     "components/aquarium_power/test/key_test.c",
-    "components/device/include/tank_settings.h",
 )
 BLOCKED = re.compile(
     r"bai[t]|bmi[-_ ]?\d{3}|饵|esp_now|radio_[rt]x|pour_|angle_sample|"

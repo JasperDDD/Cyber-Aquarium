@@ -1015,11 +1015,11 @@ def main():
     commands.add_parser("verify-usb", help="离线校验 USB ZIP 的分区、地址、资源和摘要").add_argument("file", type=Path)
 
     pr = commands.add_parser("pack-reef", help="打包并签名独立动画资源 reef.rle -> reef-*.aq")
-    pr.add_argument("--version", default="1.6.0")
+    pr.add_argument("--version", default="1.6.1")
     pr.add_argument("--src", type=Path, default=DEFAULT_REEF_SRC)
 
     pb = commands.add_parser("pack-bgm", help="打包并签名独立配乐资源 bgm.qoa -> bgm-*.aq")
-    pb.add_argument("--version", default="1.6.0")
+    pb.add_argument("--version", default="1.6.1")
     pb.add_argument("--src", type=Path, default=DEFAULT_BGM_SRC)
 
     verify = commands.add_parser("verify", help="离线校验 .aq 升级包签名与完整性")

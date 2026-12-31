@@ -11,6 +11,44 @@
 #include <stdlib.h>
 #include <string.h>
 
+static void test_pause(BgmPlayer p) {
+    int16_t out[320], reference[320];
+    bgm_start_or_resume(&p);
+    unsigned track = bgm_current_number(&p);
+    assert(track && p.bag_pos == 1);
+    // Pause between slice boundaries. The paused decoder must produce the
+    // same samples as an uninterrupted reference once gain has ramped up.
+    assert(!bgm_render(&p, out, 113, volume_peak(35), false));
+    BgmPlayer continuous = p;
+    bgm_request_stop(&p);
+    for (unsigned i = 0; i < BGM_FADE_OUT/160; ++i) {
+        bool done = bgm_render(&p, out, 160, volume_peak(35), false);
+        assert(done == (i+1 == BGM_FADE_OUT/160));
+        assert(!bgm_render(&continuous, reference, 160, volume_peak(35), false));
+    }
+    uint32_t pos = p.sample_pos;
+    assert(pos == continuous.sample_pos);
+    assert(bgm_render(&p, out, 320, volume_peak(35), false));
+    assert(p.sample_pos == pos);
+    bgm_start_or_resume(&p);
+    assert(p.sample_pos == pos && bgm_current_number(&p) == track && p.bag_pos == 1);
+    assert(!p.stopping && !p.stop_fade && !p.skip_fade && !p.cur_gain);
+    for (int i = 0; i < 24; ++i) {
+        assert(!bgm_render(&p, out, 320, volume_peak(35), false));
+        assert(!bgm_render(&continuous, reference, 320, volume_peak(35), false));
+        if (i) assert(!memcmp(out, reference, sizeof(out)));
+    }
+    // Pause during the natural gap. Play should start the next track immediately.
+    while (!p.gap_remaining) assert(!bgm_render(&p, out, 160, volume_peak(35), false));
+    bgm_request_stop(&p);
+    for (unsigned i = 0; i < BGM_FADE_OUT/160; ++i)
+        bgm_render(&p, out, 160, volume_peak(35), false);
+    bgm_start_or_resume(&p);
+    assert(!p.gap_remaining && p.bag_pos == 2 && bgm_current_number(&p) != track);
+    assert(!p.sample_pos && !p.stopping);
+    puts("PASS QOA pause preserves track, decoder position, PCM and shuffle order across restart of the audio task");
+}
+
 int main(int argc, char **argv) {
     assert(argc == 2);
     FILE *f = fopen(argv[1], "rb");
@@ -43,6 +81,7 @@ int main(int argc, char **argv) {
     assert(bgm_init(&p, data, (size_t)sz));
     assert(p.tracks == 4);
     assert(bgm_current_number(&p) == 0);
+    test_pause(p);
     uint64_t total_ms = 0;
     for (unsigned i = 0; i < p.tracks; i++) {
         assert(p.info[i].n_samples >= 16000 * 2);

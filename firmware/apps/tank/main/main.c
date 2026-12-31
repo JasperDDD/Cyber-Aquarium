@@ -46,7 +46,7 @@ static atomic_bool boot_anim_pending, wake_resume_pending;
 static atomic_bool shutdown_anim_active, shutdown_anim_req, shutdown_anim_finished;
 static atomic_bool wake_fade_active, poweroff_hold_cue;
 static atomic_uint wake_fade_step, shutdown_dim_pct = 100;
-static atomic_uint audio_cue_pending; // 0=none, 1=muted, 2=unmuted/skip
+static atomic_uint audio_cue_pending; // 0=none, 1=pause, 2=play/skip
 static int selected_lens(void) {
     unsigned value = lens_override;
     return value ? (int)value : device_lens();
@@ -99,7 +99,32 @@ static atomic_bool light_wanted, scan_ok, i2s_busy, tone_active, audio_error;
 static atomic_bool bgm_wanted, bgm_playing, bgm_skip_pending, splash_mix_pending;
 static atomic_uint tones_sent, warnings_sent, bgm_track_num;
 static atomic_uint animation_frames, animation_skips, animation_tick;
-static atomic_uint speaker_volume = TONE_STANDARD, unmuted_volume = TONE_STANDARD;
+// Both the display timer (SW1) and the HTTP task use this nonblocking path.
+// Only the audio task touches the decoder. The main loop starts it when ready.
+static MusicAction control_bgm(OutputCommand cmd) {
+    if (!bgm.tracks || audio_error || tone_active || device_maintenance() ||
+        device_stopping() || shutdown_anim_active || poweroff_hold_cue)
+        return MUSIC_BLOCKED;
+    unsigned volume = device_settings().volume;
+    MusicAction action = music_action(cmd, bgm_wanted, bgm_playing, volume, device_battery_low());
+    switch (action) {
+        case MUSIC_PLAY:
+            if (!volume) device_save_settings_debounced(RESTORE_VOLUME, 0);
+            bgm_wanted = true;
+            break;
+        case MUSIC_PAUSE:
+            bgm_wanted = false;
+            bgm_skip_pending = false;
+            break;
+        case MUSIC_SKIP:
+            bgm_skip_pending = true;
+            break;
+        case MUSIC_BLOCKED:
+            return action;
+    }
+    audio_cue_pending = action == MUSIC_PAUSE ? 1 : 2;
+    return action;
+}
 #endif
 static void disable_test(esp_err_t err) {
     disabled = true;
@@ -161,41 +186,16 @@ static void display_tick(void *arg) {
     } else {
         /* Awake SW1 multi-click gestures:
          *   1-click: instant sleep screen-off
-         *   2-click: toggle mute / restore volume (persisted)
-         *   3-click: next BGM track (or start random BGM if currently stopped)
+         *   2-click: play / pause music, restoring volume only on play
+         *   3-click: next track while playing, otherwise play
          *   4-click: wake local Wi-Fi AP hotspot for 3 minutes */
         unsigned clicks = collect_clicks(&button_clicks, now, raw_click, device_key_held());
         if (clicks == 1) {
             bgm_wanted = false;
             wake_fade_active = false;
             light_wanted = false;
-        } else if (clicks == 2) {
-            unsigned cur = atomic_load(&speaker_volume);
-            if (cur > 0) {
-                unmuted_volume = cur;
-                speaker_volume = 0;
-                device_save_settings_debounced(SPEAKER_VOLUME, 0);
-                audio_cue_pending = 1;
-            } else {
-                unsigned restore = atomic_load(&unmuted_volume);
-                if (!restore || restore > TONE_MAX) restore = TONE_STANDARD;
-                speaker_volume = restore;
-                device_save_settings_debounced(SPEAKER_VOLUME, restore);
-                audio_cue_pending = 2;
-            }
-        } else if (clicks == 3) {
-            if (bgm.tracks && !audio_error && !device_battery_low()) {
-                unsigned cur = atomic_load(&speaker_volume);
-                if (cur == 0) {
-                    unsigned restore = atomic_load(&unmuted_volume);
-                    if (!restore || restore > TONE_MAX) restore = TONE_STANDARD;
-                    speaker_volume = restore;
-                    device_save_settings_debounced(SPEAKER_VOLUME, restore);
-                }
-                if (!bgm_wanted || !bgm_playing) bgm_wanted = true;
-                else bgm_skip_pending = true;
-                audio_cue_pending = 2;
-            }
+        } else if (clicks == 2 || clicks == 3) {
+            control_bgm(clicks == 2 ? BGM_TOGGLE : BGM_NEXT);
         } else if (clicks >= 4) {
             local_wake_ap();
             audio_cue_pending = 2;
@@ -488,7 +488,7 @@ static void render(void *unused) {
             bool hold_cue = poweroff_hold_cue;
             if (reef_trans_mode(&reef) == REEF_TRANS_NONE && reef.hold_cue != hold_cue)
                 reef_set_hold_cue(&reef, hold_cue);
-            reef_set_bgm_playing(&reef, bgm_playing && atomic_load(&speaker_volume) > 0);
+            reef_set_bgm_playing(&reef, bgm_playing && device_settings().volume > 0);
             if (tick != REEF_HOLD) {
                 unsigned ac = atomic_exchange(&audio_cue_pending, 0);
                 if (ac) reef_notify_audio_cue(&reef, ac == 2);
@@ -585,7 +585,7 @@ enum { WARNING_AUTO = TONE_BOOST + 1, WARNING_PREVIEW };
 static esp_err_t play_audio(unsigned tone_level) {
     const bool warning = tone_level == WARNING_AUTO || tone_level == WARNING_PREVIEW;
 #ifdef AQUARIUM_LOCAL_OTA
-    unsigned level = tone_level && !warning ? tone_level : atomic_load(&speaker_volume);
+    unsigned level = tone_level && !warning ? tone_level : device_settings().volume;
 #else
     unsigned level = tone_level ? tone_level : TONE_STANDARD;
 #endif
@@ -664,17 +664,18 @@ static void bgm_loop(void *arg) {
     if (err == ESP_OK && !device_maintenance() && !device_stopping()) {
         err = i2s_channel_enable(tx);
         if (err == ESP_OK) {
-            bgm_start_random(&bgm);
+            bgm_start_or_resume(&bgm);
             bgm_track_num = bgm_current_number(&bgm);
             bgm_playing = true;
-            ESP_LOGI(TAG, "BGM start random track=%u/%u", (unsigned)bgm_track_num, bgm.tracks);
+            ESP_LOGI(TAG, "BGM play track=%u/%u", (unsigned)bgm_track_num, bgm.tracks);
             int16_t mono[160], stereo[320];
             unsigned splash_pos = 2880;
             bool stopping_bgm = false;
             for (;;) {
+                unsigned vol = device_settings().volume;
                 const bool must_stop = !bgm_wanted || !light_wanted || phase == D395_OFF ||
                                        device_maintenance() || device_stopping() ||
-                                       device_battery_low() || atomic_load(&speaker_volume) == 0;
+                                       device_battery_low() || vol == 0;
                 if (must_stop && !stopping_bgm) {
                     bgm_request_stop(&bgm);
                     stopping_bgm = true;
@@ -683,7 +684,6 @@ static void bgm_loop(void *arg) {
                     bgm_request_next(&bgm);
                 if (!stopping_bgm && atomic_exchange(&splash_mix_pending, false))
                     splash_pos = 0;
-                unsigned vol = atomic_load(&speaker_volume);
                 bool done = bgm_render(&bgm, mono, 160, volume_peak(vol), splash_pos < 2880);
                 bgm_track_num = bgm_current_number(&bgm);
                 for (unsigned j = 0; j < 160; j++) {
@@ -725,15 +725,16 @@ static void bgm_loop(void *arg) {
     audio_idle();
     if (err != ESP_OK && !device_stopping() && !device_maintenance()) audio_error = true;
     ESP_LOGI(TAG, "BGM stopped (%s)", esp_err_to_name(err));
+    bgm_skip_pending = false;
+    splash_mix_pending = false;
     bgm_playing = false;
-    bgm_track_num = 0;
     i2s_busy = false;
     vTaskDelete(NULL);
 }
 
 static bool start_bgm(void) {
     if (!bgm.tracks || audio_error || !bgm_wanted || !light_wanted || phase == D395_OFF ||
-        device_battery_low() || !atomic_load(&speaker_volume) ||
+        device_battery_low() || !device_settings().volume ||
         device_maintenance() || device_stopping())
         return false;
     if (atomic_exchange(&i2s_busy, true)) return false;
@@ -751,7 +752,7 @@ static bool start_bgm(void) {
 }
 
 static esp_err_t start_audio(unsigned tone_level) {
-    if (!speaker_volume || tone_level > WARNING_PREVIEW) return ESP_ERR_INVALID_STATE;
+    if (!device_settings().volume || tone_level > WARNING_PREVIEW) return ESP_ERR_INVALID_STATE;
     if (audio_error) return ESP_FAIL;
     if (tone_level == 0 && bgm_playing) {
         splash_mix_pending = true;
@@ -794,7 +795,7 @@ static OutputStatus output_status(void) {
         .max_fill_us = longest_fill / CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ,
         .light_ms = 0, // no automatic display timeout
         .panel_error = disabled, .audio_active = i2s_busy, .audio_error = audio_error,
-        .tones = tones_sent, .volume = speaker_volume, .warnings = warnings_sent,
+        .tones = tones_sent, .volume = device_settings().volume, .warnings = warnings_sent,
         .bgm_wanted = bgm_wanted, .bgm_playing = bgm_playing,
         .bgm_track = bgm_track_num, .bgm_tracks = bgm.tracks,
         .reef_ready = reef_loaded,
@@ -809,6 +810,7 @@ static void prepare_asset(uint8_t role) {
         tank_asset_unmap(ASSET_ROLE_REEF);
     } else if (role == ASSET_ROLE_BGM) {
         bgm_wanted = false;
+        bgm_track_num = 0;
         memset(&bgm, 0, sizeof(bgm));
         tank_asset_unmap(ASSET_ROLE_BGM);
     }
@@ -925,12 +927,10 @@ static void run_poweroff_animation(void) {
 
 // Called from the local HTTP server task. Do not persist test commands.
 static esp_err_t output_control(OutputCommand cmd, unsigned value) {
-    if (cmd == SPEAKER_VOLUME) {
-        if (value > TONE_MAX) return ESP_ERR_INVALID_ARG;
+    if (cmd == SPEAKER_VOLUME || cmd == TOGGLE_MUTE) {
+        if (cmd == SPEAKER_VOLUME && value > TONE_MAX) return ESP_ERR_INVALID_ARG;
         if (tone_active) return ESP_ERR_INVALID_STATE;
-        if (value > 0) unmuted_volume = value;
-        speaker_volume = value;
-        device_save_settings_debounced(SPEAKER_VOLUME, value);
+        device_save_settings_debounced(cmd, value);
         return ESP_OK;
     }
     if (cmd == AP_WAKE) {
@@ -948,30 +948,22 @@ static esp_err_t output_control(OutputCommand cmd, unsigned value) {
         }
         return ESP_OK;
     }
-    if (cmd == BGM_ON || cmd == BGM_OFF || cmd == BGM_NEXT) {
-        if (!bgm.tracks || audio_error || tone_active) return ESP_ERR_INVALID_STATE;
-        if (cmd == BGM_ON) {
-            if (!atomic_load(&speaker_volume)) return ESP_ERR_INVALID_STATE;
-            bgm_wanted = true;
-            if (light_wanted && phase != D395_OFF && !device_battery_low()) {
-                start_bgm();
-                for (unsigned n = 0; n < 25 && !bgm_playing; ++n)
-                    vTaskDelay(pdMS_TO_TICKS(10));
-            }
-            return ESP_OK;
-        }
-        if (cmd == BGM_OFF) {
-            bgm_wanted = false;
+    if (cmd == BGM_TOGGLE || cmd == BGM_ON || cmd == BGM_OFF || cmd == BGM_NEXT) {
+        unsigned before = bgm_track_num;
+        MusicAction action = control_bgm(cmd);
+        if (action == MUSIC_BLOCKED) return ESP_ERR_INVALID_STATE;
+        // Allow the web response to reflect playback, without delaying SW1.
+        if (action == MUSIC_PLAY && light_wanted && phase != D395_OFF) {
+            for (unsigned n = 0; n < 25 && !bgm_playing && !audio_error; ++n)
+                vTaskDelay(pdMS_TO_TICKS(10));
+        } else if (action == MUSIC_PAUSE) {
             for (unsigned n = 0; n < 30 && bgm_playing; ++n)
                 vTaskDelay(pdMS_TO_TICKS(10));
-            return ESP_OK;
+        } else if (action == MUSIC_SKIP) {
+            for (unsigned n = 0; n < 20 && bgm_track_num == before && bgm_playing; ++n)
+                vTaskDelay(pdMS_TO_TICKS(10));
         }
-        if (!bgm_wanted || !bgm_playing) return ESP_ERR_INVALID_STATE;
-        unsigned before = bgm_track_num;
-        bgm_skip_pending = true;
-        for (unsigned n = 0; n < 20 && bgm_track_num == before && bgm_playing; ++n)
-            vTaskDelay(pdMS_TO_TICKS(10));
-        return ESP_OK;
+        return audio_error ? ESP_FAIL : ESP_OK;
     }
     if (cmd == SPEAKER_TONE || cmd == SPEAKER_SOFT || cmd == SPEAKER_HIGH ||
         cmd == SPEAKER_BOOST || cmd == SPEAKER_BATTERY_PREVIEW) {
@@ -981,7 +973,7 @@ static esp_err_t output_control(OutputCommand cmd, unsigned value) {
         unsigned before = tones_sent;
         unsigned level = cmd == SPEAKER_BATTERY_PREVIEW ? WARNING_PREVIEW :
                          cmd == SPEAKER_SOFT ? TONE_SOFT :
-                         cmd == SPEAKER_HIGH ? TONE_HIGH : cmd == SPEAKER_BOOST ? TONE_BOOST : atomic_load(&speaker_volume);
+                         cmd == SPEAKER_HIGH ? TONE_HIGH : cmd == SPEAKER_BOOST ? TONE_BOOST : device_settings().volume;
         if (!level) return ESP_ERR_INVALID_STATE;
         esp_err_t result = start_audio(level);
         if (result != ESP_OK) return result;
@@ -1118,8 +1110,6 @@ void app_main(void) {
         bold_lines = saved.bold != 0;
         lens_override = saved.lens;
         thoughts_enabled = saved.thoughts != 0;
-        speaker_volume = saved.volume;
-        unmuted_volume = saved.unmuted;
         ESP_LOGI(TAG, "loaded prefs: duty=%u theme=%u lens=%u bold=%u thoughts=%u vol=%u ap_auto=%u",
                  saved.duty, saved.theme, saved.lens, saved.bold, saved.thoughts, saved.volume, saved.ap_auto);
     }
@@ -1228,7 +1218,7 @@ void app_main(void) {
             warmup = time + 40000;
         }
         if (bgm_wanted && active && mode != D395_OFF && !bgm_playing && !i2s_busy &&
-            !device_battery_low() && !audio_error && atomic_load(&speaker_volume) > 0) {
+            !device_battery_low() && !audio_error && device_settings().volume > 0) {
             start_bgm();
         }
 #endif
