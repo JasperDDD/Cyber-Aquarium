@@ -9,5 +9,16 @@ if(AQUARIUM_LOCAL_OTA AND NOT CMAKE_BUILD_EARLY_EXPANSION)
     endif()
     target_sources(${COMPONENT_LIB} PRIVATE local.c assets.c)
     target_add_binary_data(${COMPONENT_LIB} "${AQUARIUM_OTA_PUBLIC_KEY}" BINARY RENAME_TO aq_pub)
-    target_add_binary_data(${COMPONENT_LIB} "local.html" TEXT RENAME_TO aq_html)
+    idf_build_get_property(python PYTHON)
+    set(AQ_HTML_GZ "${CMAKE_CURRENT_BINARY_DIR}/local.html.gz")
+    add_custom_command(
+        OUTPUT "${AQ_HTML_GZ}"
+        COMMAND "${python}" -c "import gzip,pathlib,sys; pathlib.Path(sys.argv[2]).write_bytes(gzip.compress(pathlib.Path(sys.argv[1]).read_bytes(), compresslevel=9, mtime=0))"
+                "${CMAKE_CURRENT_SOURCE_DIR}/local.html" "${AQ_HTML_GZ}"
+        MAIN_DEPENDENCY "${CMAKE_CURRENT_SOURCE_DIR}/local.html"
+        COMMENT "Compressing local.html (gzip -9)"
+        VERBATIM
+    )
+    add_custom_target(aq_html_gz_gen DEPENDS "${AQ_HTML_GZ}")
+    target_add_binary_data(${COMPONENT_LIB} "${AQ_HTML_GZ}" BINARY RENAME_TO aq_html_gz DEPENDS aq_html_gz_gen)
 endif()

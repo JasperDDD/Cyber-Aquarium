@@ -10,7 +10,11 @@
 
 [硬件与装配](docs/hardware-and-assembly.md) · [编译与刷机](docs/flashing-and-ota.md) · [自定义配乐](docs/custom-bgm-and-assets.md)
 
-**[打开硬件装配页](hardware/visuals/index.html)**，可查看 [分层拆装](hardware/visuals/index.html#70-open)、[顶装螺母](hardware/visuals/index.html#70-trial)、[B3 导套](hardware/visuals/index.html#b3)、[电源键剖面](hardware/visuals/index.html#key) 和 [PCB 焊接对照](hardware/visuals/index.html#pcb)。下载这一个 HTML 文件即可离线旋转模型、切换主板正反面、查位号、记录焊接进度和下载打印包。
+**[在线体验 3D 装配与 PCB 焊接页](https://jasperddd.github.io/Cyber-Aquarium/)**，可直接跳转 [分层拆装](https://jasperddd.github.io/Cyber-Aquarium/#70-open)、[顶装螺母](https://jasperddd.github.io/Cyber-Aquarium/#70-trial)、[B3 导套](https://jasperddd.github.io/Cyber-Aquarium/#b3)、[电源键剖面](https://jasperddd.github.io/Cyber-Aquarium/#key) 和 [PCB 焊接对照](https://jasperddd.github.io/Cyber-Aquarium/#pcb)（也支持下载离线单文件 [hardware/visuals/index.html](hardware/visuals/index.html) 双击打开，无需联网即可旋转模型、查位号、导入/导出焊接进度与下载打印包）。
+
+| 3D 光学装配画廊 | PCB 焊接对照工作台 | 板载本地控制台（`:8080`） |
+| :---: | :---: | :---: |
+| ![3D 装配画廊](docs/images/hardware-3d-gallery.webp) | ![PCB 焊接工作台](docs/images/hardware-pcb-lab.webp) | ![鱼缸本地控制台](docs/images/local-console.webp) |
 
 ![50、60、70 mm 棱镜对应的上盖、开窗和装配高度](hardware/visuals/prism-sizes.webp)
 

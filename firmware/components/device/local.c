@@ -40,7 +40,8 @@ static OutputStatus (*output_status)(void);
 static void (*asset_prepare_cb)(uint8_t role);
 static bool (*asset_reload_cb)(uint8_t role);
 static const char *TAG = "local";
-extern const char page[] asm("_binary_aq_html_start");
+extern const char page_gz[] asm("_binary_aq_html_gz_start");
+extern const char page_gz_end[] asm("_binary_aq_html_gz_end");
 
 void local_outputs(esp_err_t (*command)(OutputCommand, unsigned), OutputStatus (*status_fn)(void)) {
     output_command = command;
@@ -575,11 +576,13 @@ static esp_err_t request(httpd_req_t *r) {
     if (net == ap_if) ap_touch_at = millis();
     if (!strcmp(r->uri, "/")) {
         httpd_resp_set_type(r, "text/html; charset=utf-8");
+        httpd_resp_set_hdr(r, "Content-Encoding", "gzip");
+        httpd_resp_set_hdr(r, "Vary", "Accept-Encoding");
         httpd_resp_set_hdr(r, "Cache-Control", "no-store");
         httpd_resp_set_hdr(r, "X-Frame-Options", "DENY");
         httpd_resp_set_hdr(r, "Content-Security-Policy",
             "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; frame-ancestors 'none'");
-        return httpd_resp_sendstr(r, page);
+        return httpd_resp_send(r, page_gz, (ssize_t)(page_gz_end - page_gz));
     }
     if (!strcmp(r->uri, "/api/login")) return login(r);
     // This is intentionally an open same-subnet control page. incoming()
