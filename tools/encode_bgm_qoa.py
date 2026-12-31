@@ -14,7 +14,7 @@ from pathlib import Path
 
 SAMPLE_RATE = 16000
 MAX_TRACKS = 16
-MAX_PAYLOAD = 0x5F0000 - 4096  # bgm partition minus AQA1 header sector
+MAX_PAYLOAD = 0xBF0000 - 3 * 4096  # Shared pool before reserving the animation
 TARGET_LUFS = -16.0
 TARGET_TP = -1.5
 
@@ -239,7 +239,7 @@ def main():
             if not n_samples:
                 sys.exit(f"未解码到音频采样：{src.name}")
             if size > MAX_PAYLOAD:
-                sys.exit(f"歌单超过 bgm 分区可用容量 {MAX_PAYLOAD:,} 字节，请缩短曲目或减少数量。")
+                sys.exit(f"歌单超过共享资源区总上限 {MAX_PAYLOAD:,} 字节，请缩短曲目或减少数量。")
             dur_ms = int(round(n_samples * 1000.0 / SAMPLE_RATE))
             # Run C QOA encoder
             info = subprocess.check_output([str(c_bin), str(raw_pcm), str(qoa_bin), str(dec_pcm)], text=True).strip()

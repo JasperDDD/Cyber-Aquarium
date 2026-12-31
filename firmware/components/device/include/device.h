@@ -42,7 +42,8 @@ typedef struct {
 } OutputStatus;
 void local_display_address(char *out, size_t capacity);
 void local_outputs(esp_err_t (*command)(OutputCommand, unsigned), OutputStatus (*status_fn)(void));
-void local_asset_hooks(void (*prepare)(uint8_t role), bool (*reload)(uint8_t role));
+void local_asset_hooks(void (*prepare)(uint8_t role), bool (*reload)(uint8_t role),
+                       bool (*validate)(uint8_t, const uint8_t *, size_t));
 bool local_web_begin(void);
 void local_web_end(void);
 bool device_is_ready(void);

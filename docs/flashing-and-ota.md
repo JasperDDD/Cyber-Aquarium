@@ -1,6 +1,6 @@
 # 固件编译、首次 USB-C 刷机与局域网 OTA
 
-适用主板为 R1.0 BAT2+，主控为 ESP32-S3-WROOM-1-N16R8，固件基线为 v1.4.8。以下命令均从仓库根目录执行。初次上电前先按 [装配指南](hardware-and-assembly.md) 核对 J2、J4、J5、J6 和 SW1。
+适用主板为 R1.0 BAT2+，主控为 ESP32-S3-WROOM-1-N16R8，固件基线为 v1.5.0。以下命令均从仓库根目录执行。初次上电前先按 [装配指南](hardware-and-assembly.md) 核对 J2、J4、J5、J6 和 SW1。
 
 ## 1. 编译环境与本地签名
 
@@ -24,28 +24,42 @@ export IDF_PATH="$HOME/esp/esp-idf"
 
 ## 2. 构建和验签
 
+**已装旧固件的设备**需先通过 USB 写入新分区表和匹配的应用。v1.5.0 的 `pool-16mb-v2` 布局保留原 NVS 和两个应用槽的位置，将原有 `reef` 和 `bgm` 合并为 `assets`。应用升级包使用 AQU1 协议 2，旧固件会拒绝该包。新固件也拒绝旧布局的应用包。动画和配乐沿用协议 1，同一签名密钥制作的兼容资源包仍可分别上传。
+
+请先离线备份原密钥和资源。若已有自己构建的旧版 `split-16mb-v1` USB ZIP，可用下面的命令替代示例资源构建，路径替换为实际文件。工具仅从清单的固定地址读取 `reef.bin` 和 `bgm.bin`，校验长度、AQA1 头和 SHA-256，使用当前本地密钥重新打包。旧固件、脚本和设备配置均不会导入。此命令不会连接设备或读取板上内容。
+
+```bash
+./firmware/ota.sh build --assets-from /path/to/old-usb-migration.zip
+./firmware/ota.sh verify-usb dist/tank-1.5.0-usb-migration.zip
+```
+
+**首次搭建**可使用下方几何动画和合成配乐，也可把两条资源路径换为自己的文件。每次构建都会替换同版本的 USB ZIP，保留旧包时请另行备份。
+
 ```bash
 python3 -B tools/make_demo_assets.py --out-dir dist/demo
 ./firmware/ota.sh build --reef dist/demo/reef.rle --bgm dist/demo/bgm.qoa
 for f in dist/*.aq; do ./firmware/ota.sh verify "$f"; done
+./firmware/ota.sh verify-usb dist/tank-1.5.0-usb-migration.zip
 ```
 
 构建工具会检查引导程序在 `bootloader_init` 前调用 `bootloader_before_init` 拉高 GPIO1，核对 16 MiB 分区表、回滚配置和嵌入的公钥，再输出以下文件。
 
-- `tank-1.4.8-摘要.aq` 为应用包，对应两个 2 MiB OTA 槽。
-- `reef-1.4.8-摘要.aq` 和 `bgm-1.4.8-摘要.aq` 为独立的动画与配乐包。
-- `tank-1.4.8-usb-migration.zip` 包含首次刷机镜像、SHA-256 清单及独立的 `flash_usb.py`。ZIP 请只使用自己构建或来源可信的文件，`verify` 适用于签名的 `.aq` 包。
+- `tank-1.5.0-摘要.aq` 为应用包，对应两个 2 MiB OTA 槽。
+- `reef-1.5.0-摘要.aq` 和 `bgm-1.5.0-摘要.aq` 为独立的动画与配乐包。
+- `tank-1.5.0-usb-migration.zip` 包含首次刷机镜像、SHA-256 清单及独立的 `flash_usb.py`。`verify-usb` 离线检查分区表、各段地址和长度、完整的 `assets.bin` 与摘要。仅使用自己构建或可信的 ZIP，清单哈希无法证明发布者身份。`verify` 用于验证 `.aq` 的 P-256 签名。
 
-不传 `--reef`、`--bgm` 时，构建工具会在 `firmware/apps/tank/main/duo/` 查找同名资源。缺省文件不存在时对应分区不会写入。首次刷空板建议同时提供两份资源，否则可能没有画面或配乐。已有正确分区的设备可通过网页补传资源。
+不传 `--reef`、`--bgm` 时，构建工具会在 `firmware/apps/tank/main/duo/` 查找同名资源。**USB 默认写入整个资源区，未提供的资源会留空。** 旧分区迁移请勿用 `--skip-assets`，该参数仅供已采用同一布局的设备重刷应用时保留资源。首次刷入后若无画面，可通过网页补传签名动画包。
 
 ## 3. 首次 USB-C 刷机
 
 1. 使用带数据线的 USB-C 线连接电脑，只接一块待刷主板。按住 SW1 保持供电。若空板未进入下载模式，可在保持 SW1 的同时按住 SW3（BOOT），点按 SW2（RESET），随后松开 SW3。
 2. 运行下列命令。多个端口时可加 `--port` 指定对应的原生 USB 串口。
    ```bash
-   ./firmware/ota.sh flash-usb dist/tank-1.4.8-usb-migration.zip
+   ./firmware/ota.sh flash-usb dist/tank-1.5.0-usb-migration.zip
    ```
 3. 持续按住 SW1 至写入、复位结束。等工具确认同一设备的 `HOLD=1` 和 `ready=1` 后松手。只显示写入完成时，还需要确认 GPIO1 保持和应用启动。日志超时先检查端口和供电，避免盲目重刷。
+
+完成后在网页「设备状态」检查共享区容量和资源挂载状态，或用下文的 `status` 确认 `layout` 为 `pool-16mb-v2`、`assets.reef.valid` 和 `assets.bgm.valid` 符合预期。
 
 USB 刷机清单跳过 `0x9000` 起的 NVS，按此布局重刷时保留路由器连接配置与管理码。解压 ZIP 后也可用带 esptool 的 Python 执行 `python3 flash_usb.py --port /dev/ttyACM0`，请替换为实际串口。独立脚本只负责镜像校验和写入，需自行观察启动日志。
 
@@ -97,9 +111,9 @@ ip=192.168.4.1
 
 - **固件**。新版本必须高于设备当前版本。在 [CMakeLists.txt](../firmware/apps/tank/CMakeLists.txt) 的 `AQUARIUM_LOCAL_OTA` 分支递增 `PROJECT_VER` 后重新构建。将下方示例路径换成实际的单个文件名。
   ```bash
-  pkg=dist/tank-1.4.9-实际摘要.aq
+  pkg=dist/tank-1.5.1-实际摘要.aq
   ./firmware/ota.sh verify "$pkg" && ./firmware/ota.sh upload "$ip" "$pkg" --stable-usb
   ```
   收到暂存回执后手动关机再开机，重新查询 `status`，核对版本、`ready`、`confirmed` 以及是否还存在 `pending`。暂存成功与新版本运行成功是两个阶段。
 - **动画或配乐**。可保持资源版本标签不变，更新后无需重启。网页选择对应的签名包，或参照 [配乐热更新命令](custom-bgm-and-assets.md) 上传。命令行会核对已加载资源的摘要。
-- **中断恢复**。工具按 32 KiB 检查点续传。网络恢复后如仍未确认，请先查状态，再重试同一包。遇到 `output_busy` 先熄屏并等待，遇到 `battery` 先检查电池与供电，遇到 `signature` 核实公钥和签名密钥。
+- **中断恢复**。固件和资源共用一个断点，每 32 KiB 保存一次。换包会丢弃之前的进度。续传时设备核对角色、写入位置、版本、长度和摘要，并重新校验已写前缀。空间不足时资源需要原位更新，旧内容会先失效，详见[中断恢复](custom-bgm-and-assets.md#中断恢复)。网络恢复后如仍未确认，请先查状态，再重试同一包。遇到 `output_busy` 先熄屏并等待，遇到 `battery` 先检查电池与供电，遇到 `signature` 核实公钥和签名密钥。

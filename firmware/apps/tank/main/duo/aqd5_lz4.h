@@ -27,6 +27,7 @@
 #endif
 
 enum {
+    AQD_MAX_BYTES      = 0xBED000u,  // Net space in the shared 16 MiB layout
     AQD5_HEADER_SIZE   = 64,
     AQD5_TRACK_DIR     = 16,
     AQD5_WORLD_ENTRY   = 8,
@@ -284,7 +285,7 @@ static bool aqd5_validate_cmds(const uint8_t *data, size_t size, unsigned nt,
 
 /* Validate & parse AQD6 native multi-resolution binary */
 static bool aqd6_parse(Aqd5Index *idx, const uint8_t *data, size_t size) {
-    if (!idx || !data || size < AQD5_HEADER_SIZE || size > 0x700000u) return false;
+    if (!idx || !data || size < AQD5_HEADER_SIZE || size > AQD_MAX_BYTES) return false;
     if (memcmp(data, "AQD6", 4) != 0) return false;
     unsigned w = aqd5_u16(data + 4), h = aqd5_u16(data + 6), fps = aqd5_u16(data + 8);
     unsigned nt = aqd5_u16(data + 10), nf = aqd5_u16(data + 12), nb = aqd5_u16(data + 14);
@@ -380,7 +381,7 @@ static bool aqd6_parse(Aqd5Index *idx, const uint8_t *data, size_t size) {
 
 /* Validate & parse AQD5 (or dispatch to AQD6) */
 static bool aqd5_parse(Aqd5Index *idx, const uint8_t *data, size_t size) {
-    if (!idx || !data || size < AQD5_HEADER_SIZE || size > 0x700000u) return false;
+    if (!idx || !data || size < AQD5_HEADER_SIZE || size > AQD_MAX_BYTES) return false;
     if (memcmp(data, "AQD6", 4) == 0) return aqd6_parse(idx, data, size);
     if (memcmp(data, "AQD5", 4) != 0) return false;
     unsigned w = aqd5_u16(data + 4), h = aqd5_u16(data + 6), fps = aqd5_u16(data + 8);

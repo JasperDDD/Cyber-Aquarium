@@ -1,6 +1,7 @@
 // One signed envelope: 80-byte manifest | DER length | DER signature | application.
 // Local builds embed the P-256 public key. The legacy HTTPS client uses its USB-provisioned key.
 #include "device.h"
+#include "tank_assets.h"
 #include "esp_app_desc.h"
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
@@ -15,7 +16,6 @@
 
 #ifdef AQUARIUM_LOCAL_OTA
 #include "local.h"
-#include "tank_assets.h"
 extern const uint8_t pub_start[] asm("_binary_aq_pub_start");
 extern const uint8_t pub_end[] asm("_binary_aq_pub_end");
 typedef httpd_req_t *stream_t;
@@ -40,7 +40,7 @@ static bool newer(const char *next, const char *current) {
             return a[i] > b[i];
     return false;
 }
-static bool read_exact(stream_t h, uint8_t *buf, size_t n) {
+bool ota_read_exact(stream_t h, uint8_t *buf, size_t n) {
     while (n) {
         int r = receive(h, buf, n);
         if (r <= 0 || device_stopping())
@@ -61,122 +61,14 @@ static bool verify(const uint8_t *header, const uint8_t *sig, int len, const uin
     mbedtls_pk_free(&pk);
     return valid;
 }
-#ifdef AQUARIUM_LOCAL_OTA
-static bool prefix_hash(const mbedtls_sha256_context *sha, uint8_t out[32]) {
-    mbedtls_sha256_context copy;
-    mbedtls_sha256_init(&copy);
-    mbedtls_sha256_clone(&copy, sha);
-    bool ok = mbedtls_sha256_finish(&copy, out) == 0;
-    mbedtls_sha256_free(&copy);
-    return ok;
-}
-#endif
-
-#ifdef AQUARIUM_LOCAL_OTA
-static const char *install_asset(stream_t h, const uint8_t *head, uint8_t role,
-                                 uint32_t length, uint32_t offset) {
-    const esp_partition_t *part = tank_asset_partition(role);
-    if (!part || part->size <= ASSET_PAYLOAD_OFFSET) return "partition";
-    const uint32_t max_payload = part->size - ASSET_PAYLOAD_OFFSET;
-    const char *version = (const char *)head + 12;
-    if (length < 16 || length > max_payload || offset >= length || !version[0]) return "header";
-    for (unsigned i = 0; i < 31 && version[i]; ++i) {
-        unsigned char c = (unsigned char)version[i];
-        if (c < 0x20u || c > 0x7Eu) return "header";
-    }
-
-    local_asset_prepare(role);
-
-    mbedtls_sha256_context sha;
-    mbedtls_sha256_init(&sha);
-    static uint8_t block[4096];
-    uint8_t hash[32];
-    const char *error = mbedtls_sha256_starts(&sha, 0) ? "digest" : NULL;
-    OtaCheckpoint cp = {0};
-    bool same = checkpoint_read(&cp) && cp.slot == part->address && cp.length == length &&
-                !memcmp(cp.digest, head + 44, 32) && !memcmp(cp.version, version, 32);
-    if (offset != (same ? cp.offset : 0)) error = "offset";
-    if (offset && !error) {
-        for (uint32_t pos = 0; pos < offset && !error; pos += sizeof(block)) {
-            if (esp_partition_read(part, ASSET_PAYLOAD_OFFSET + pos, block, sizeof(block)) != ESP_OK ||
-                mbedtls_sha256_update(&sha, block, sizeof(block))) error = "read";
-        }
-        if (!error && (!prefix_hash(&sha, hash) || memcmp(hash, cp.prefix, 32))) {
-            checkpoint_save(NULL);
-            error = "prefix";
-        }
-    } else if (!error) {
-        if (!checkpoint_save(NULL)) error = "checkpoint";
-        else if (esp_partition_erase_range(part, 0, ASSET_PAYLOAD_OFFSET) != ESP_OK) error = "write";
-        cp.slot = part->address;
-        cp.length = length;
-        memcpy(cp.version, version, 32);
-        memcpy(cp.digest, head + 44, 32);
-    }
-    if (error) {
-        mbedtls_sha256_free(&sha);
-        return error;
-    }
-
-    ESP_LOGI("update", "receiving asset %s v%s at %u of %u",
-             part->label, version, (unsigned)offset, (unsigned)length);
-    while (offset < length && !error) {
-        size_t n = length - offset < sizeof(block) ? length - offset : sizeof(block);
-        if (!read_exact(h, block, n)) error = "interrupted";
-        else if (device_battery_low()) error = "battery";
-        else if (mbedtls_sha256_update(&sha, block, n)) error = "digest";
-        else if ((offset & 4095u) == 0u &&
-                 esp_partition_erase_range(part, ASSET_PAYLOAD_OFFSET + offset, 4096u) != ESP_OK)
-            error = "write";
-        else if (esp_partition_write(part, ASSET_PAYLOAD_OFFSET + offset, block, n) != ESP_OK)
-            error = "write";
-        if (error) break;
-        offset += (uint32_t)n;
-        if (offset < length && offset % OTA_CHECKPOINT_SIZE == 0) {
-            cp.offset = offset;
-            if (!prefix_hash(&sha, cp.prefix) || !checkpoint_save(&cp)) error = "checkpoint";
-        }
-    }
-    if (!error && (mbedtls_sha256_finish(&sha, hash) || memcmp(hash, head + 44, 32)))
-        error = "digest";
-    mbedtls_sha256_free(&sha);
-    if (error) {
-        if (!strcmp(error, "digest")) checkpoint_save(NULL);
-        return error;
-    }
-
-    uint8_t magic[4] = {0};
-    if (esp_partition_read(part, ASSET_PAYLOAD_OFFSET, magic, 4) != ESP_OK) return "image";
-    bool magic_ok = (role == ASSET_ROLE_REEF)
-                    ? (!memcmp(magic, "AQD6", 4) || !memcmp(magic, "AQD5", 4) || !memcmp(magic, "AQD4", 4))
-                    : (!memcmp(magic, "AQB1", 4));
-    if (!magic_ok) return "image";
-    if (device_battery_low()) return "battery";
-    if (device_stopping()) return "commit";
-
-    AssetHeader hdr;
-    asset_header_fill(&hdr, role, length, version, hash, NULL);
-    if (mbedtls_sha256((const uint8_t *)&hdr, ASSET_HEADER_SIGN_BYTES, hdr.header_sha, 0) != 0 ||
-        esp_partition_write(part, 0, &hdr, sizeof(hdr)) != ESP_OK)
-        return "commit";
-    if (!checkpoint_save(NULL)) ESP_LOGW("update", "stale checkpoint after asset commit");
-    if (!local_asset_reload(role)) {
-        esp_partition_erase_range(part, 0, ASSET_PAYLOAD_OFFSET);
-        return "image";
-    }
-    ESP_LOGI("update", "verified & applied asset %s v%s (%u B)",
-             part->label, version, (unsigned)length);
-    return NULL;
-}
-#endif
 
 static const char *install(stream_t h, const uint8_t *key, int64_t bytes,
                            uint32_t offset, uint8_t *out_role, bool *out_applied) {
     uint8_t head[81], sig[72], hash[32];
     if (out_role) *out_role = 0;
     if (out_applied) *out_applied = false;
-    if (bytes < 128 || bytes > (int64_t)0x700000 + 153 ||
-        !read_exact(h, head, sizeof(head))) return "header";
+    if (bytes < 128 || bytes > (int64_t)ASSET_CAPACITY + 153 ||
+        !ota_read_exact(h, head, sizeof(head))) return "header";
     uint32_t length;
     memcpy(&length, head + 8, 4);
     uint8_t role = head[4];
@@ -184,19 +76,26 @@ static const char *install(stream_t h, const uint8_t *key, int64_t bytes,
     const char *version = (const char *)head + 12;
     if (length < 16 || offset >= length ||
         bytes != (int64_t)length - offset + 81 + len ||
-        memcmp(head, "AQU1", 4) || head[5] != 1 || head[6] || head[7] || !len ||
-        len > sizeof(sig) || head[43]) return "header";
+        memcmp(head, "AQU1", 4) || head[6] || head[7] || !len ||
+        len > sizeof(sig) || head[43] || head[76] || head[77] || head[78] || head[79]) return "header";
     bool is_asset = false;
 #ifdef AQUARIUM_LOCAL_OTA
     if (role == ASSET_ROLE_REEF || role == ASSET_ROLE_BGM) is_asset = true;
 #endif
-    if (!is_asset && role != 1u) return "role";
-    if (!read_exact(h, sig, len) || !verify(head, sig, len, key)) return "signature";
+    if (!is_asset && role != ASSET_ROLE_APP) return "role";
+    // App protocol 2 makes old boot layouts reject this build before writing.
+#ifdef AQUARIUM_LOCAL_OTA
+    if (head[5] != (is_asset ? 1 : 2)) return "layout";
+#else
+    if (head[5] != 1) return "header";
+#endif
+    if (!ota_read_exact(h, sig, len) || !verify(head, sig, len, key)) return "signature";
     if (out_role) *out_role = role;
 
 #ifdef AQUARIUM_LOCAL_OTA
+    if (!tank_asset_partition()) return "partition";
     if (is_asset) {
-        const char *err = install_asset(h, head, role, length, offset);
+        const char *err = local_install_asset(h, head, role, length, offset);
         if (!err && out_applied) *out_applied = true;
         return err;
     }
@@ -217,9 +116,9 @@ static const char *install(stream_t h, const uint8_t *key, int64_t bytes,
     const char *error = mbedtls_sha256_starts(&sha, 0) ? "digest" : NULL;
 #ifdef AQUARIUM_LOCAL_OTA
     OtaCheckpoint cp = {0};
-    bool same = checkpoint_read(&cp) && cp.slot == slot->address && cp.length == length &&
+    bool same = checkpoint_read(&cp) && cp.role == ASSET_ROLE_APP && cp.slot == slot->address && cp.length == length &&
                 !memcmp(cp.digest, head + 44, 32) && !memcmp(cp.version, version, 32);
-    if (offset != (same ? cp.offset : 0)) error = "offset";
+    if (offset && (!same || offset != cp.offset)) error = "offset";
     if (offset && !error) {
         // Never trust a client-supplied offset or a deserialized hash context.
         for (uint32_t pos = 0; pos < offset && !error; pos += sizeof(block)) {
@@ -234,6 +133,7 @@ static const char *install(stream_t h, const uint8_t *key, int64_t bytes,
             error = "begin";
     } else if (!error) {
         if (!checkpoint_save(NULL)) error = "checkpoint";
+        cp.role = ASSET_ROLE_APP;
         cp.slot = slot->address;
         cp.length = length;
         memcpy(cp.version, version, 32);
@@ -249,7 +149,7 @@ static const char *install(stream_t h, const uint8_t *key, int64_t bytes,
     ESP_LOGI("update", "receiving %s at %u of %u", version, (unsigned)offset, (unsigned)length);
     while (offset < length && !error) {
         size_t n = length - offset < sizeof(block) ? length - offset : sizeof(block);
-        if (!read_exact(h, block, n)) error = "interrupted";
+        if (!ota_read_exact(h, block, n)) error = "interrupted";
 #ifdef AQUARIUM_LOCAL_OTA
         else if (device_battery_low()) error = "battery";  // preserve the last complete checkpoint
 #endif

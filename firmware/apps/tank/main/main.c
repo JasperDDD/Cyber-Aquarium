@@ -814,6 +814,15 @@ static void prepare_asset(uint8_t role) {
     }
 }
 
+// Called with outputs quiesced. Use the actual parsers before committing
+// the index, then drop all pointers into the temporary flash region.
+static bool validate_asset(uint8_t role, const uint8_t *data, size_t size) {
+    bool ok = role == ASSET_ROLE_REEF ? reef_init(&reef, data, size)
+                                     : bgm_init(&bgm, data, size);
+    prepare_asset(role);
+    return ok;
+}
+
 static bool reload_asset(uint8_t role) {
     if (role == ASSET_ROLE_REEF) {
         const uint8_t *ptr = NULL;
@@ -826,12 +835,12 @@ static bool reload_asset(uint8_t role) {
             reef_pet_seed(&reef, esp_random());
             reef_loaded = true;
             redraw = true;
-            ESP_LOGI(TAG, "reef partition mounted v%s (%u B, frames=%u)",
+            ESP_LOGI(TAG, "reef asset mounted v%s (%u B, frames=%u)",
                      ai.version, (unsigned)sz, reef.frames);
         } else {
             memset(&reef, 0, sizeof(reef));
             reef_loaded = false;
-            ESP_LOGW(TAG, "reef partition unavailable (recovery mode active)");
+            ESP_LOGW(TAG, "reef asset unavailable (recovery mode active)");
         }
         return ok;
     }
@@ -844,11 +853,11 @@ static bool reload_asset(uint8_t role) {
         tank_asset_set_parsed(ASSET_ROLE_BGM, ok);
         if (ok) {
             bgm_seed(&bgm, esp_random());
-            ESP_LOGI(TAG, "bgm partition mounted v%s (%u B, tracks=%u)",
+            ESP_LOGI(TAG, "bgm asset mounted v%s (%u B, tracks=%u)",
                      ai.version, (unsigned)sz, bgm.tracks);
         } else {
             memset(&bgm, 0, sizeof(bgm));
-            ESP_LOGW(TAG, "bgm partition unavailable");
+            ESP_LOGW(TAG, "bgm asset unavailable");
         }
         return ok;
     }
@@ -1116,10 +1125,11 @@ void app_main(void) {
     }
     // Keep the first AP beacons separate from LCD initialization.
     vTaskDelay(pdMS_TO_TICKS(650));
-    local_asset_hooks(prepare_asset, reload_asset);
+    local_asset_hooks(prepare_asset, reload_asset, validate_asset);
+    if (!tank_assets_init()) ESP_LOGE(TAG, "Shared assets unavailable; check USB layout");
     bool have_pixels = reload_asset(ASSET_ROLE_REEF);
     bool have_bgm = reload_asset(ASSET_ROLE_BGM);
-    ESP_LOGI(TAG, "split assets ready: reef=%d (frames=%u) | bgm=%d (tracks=%u)",
+    ESP_LOGI(TAG, "shared assets ready: reef=%d (frames=%u) | bgm=%d (tracks=%u)",
              have_pixels, reef.frames, have_bgm, bgm.tracks);
 #elif defined(TANK_PANEL)
     projection.background = heap_caps_malloc(366 * 376 * 2, MALLOC_CAP_SPIRAM);
@@ -1135,7 +1145,7 @@ void app_main(void) {
 #endif
     frame_done = xSemaphoreCreateBinary();
 #ifdef AQUARIUM_LOCAL_OTA
-    // Keep HTTP OTA recovery reachable even if the decoupled reef partition is blank/corrupt!
+    // Keep HTTP OTA recovery reachable even if the decoupled reef asset is blank/corrupt!
     bool ok = snapshots && frame_done;
     if (ok) ok = xTaskCreatePinnedToCore(render, "aquarium", 8192, NULL, 3, NULL, 1) == pdPASS;
     if (ok) {

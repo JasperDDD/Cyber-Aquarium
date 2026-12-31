@@ -22,12 +22,12 @@
 
 - **画面**。480×480 RGB565 方屏，目标 24 FPS。50、60、70 mm 棱镜分别使用 300×308、366×376、432×444 像素开窗，也可切换满屏。C 矢量引擎在 8 位调色板画布上绘制水面、光斑、海草、水母和鱼群，支持四种主题、轻敲缸壁、投喂互动和开关机巨浪动画。
 - **背景配乐（BGM）**。MAX98357A 通过 I²S 驱动 8 Ω 扬声器，支持 0–100 级音量、淡入淡出和水花音效混音。多曲目按轮次洗牌，每首每轮播放一次，跨轮避免相邻重复。网页可开关配乐、切歌、调音和静音。亮屏时双击 SW1 静音或恢复，三击切歌或开始播放。
-- **自定义资源**。支持 MP3、WAV、MP4、FLAC 等本地音源一键转码为 16 kHz 单声道 AQB1 QOA，响度目标 −16 LUFS。独立配乐区合计约可存 16 分钟，支持签名后局域网热更新，无需重启。仓库不附带影视原声或第三方角色动画包。可在本地生成几何示例动画和四首合成和弦，也可导入自己有权使用的素材。
-- **供电与更新**。SW1 单击熄屏或唤醒，长按满 2 秒后松手关机。支持电池采样、低电量提醒、温感充电保护和热点空闲休眠。16 MiB Flash 分为双 2 MiB OTA 槽、6 MiB 动画区和 5.9375 MiB 配乐区，另有启动及配置空间。升级包由本地 ECDSA P-256 密钥签名。
+- **自定义资源**。支持 MP3、WAV、MP4、FLAC 等本地音源一键转码为 16 kHz 单声道 AQB1 QOA，响度目标 −16 LUFS。动画和配乐按实际大小共享空间，可分别签名并通过局域网热更新，无需重启。仓库不附带影视原声或第三方角色动画包。可在本地生成几何示例动画和四首合成和弦，也可导入自己有权使用的素材。
+- **供电与更新**。SW1 单击熄屏或唤醒，长按满 2 秒后松手关机。支持平滑电量估算、分级低电提示音、温感充电保护和热点空闲休眠。16 MiB Flash 保留双 2 MiB OTA 槽，动画和配乐共用 11.9375 MiB 的 `assets` 分区，扣除索引和恢复记录后可用约 11.93 MiB。升级包由本地 ECDSA P-256 密钥签名。
 
 ## 快速上手
 
-以下命令均在仓库根目录执行。主机测试需要 Bash、GCC、Python 3.10+ 和 `cryptography`。构建和使用 `ota.sh` 还需要安装 ESP-IDF v5.5.x 的 esp32s3 工具链，并将 `IDF_PATH` 指向 ESP-IDF 源码目录。
+以下命令均在仓库根目录执行。主机测试需要 Bash、GCC、OpenSSL 开发库（Ubuntu 的 `libssl-dev`）、Python 3.10+ 和 `cryptography`。构建和使用 `ota.sh` 还需要安装 ESP-IDF v5.5.x 的 esp32s3 工具链，并将 `IDF_PATH` 指向 ESP-IDF 源码目录。
 
 ### 1. 先做离线自检
 
@@ -35,15 +35,18 @@
 bash firmware/tests/host/run.sh
 ```
 
-脚本在临时目录内生成示例，对显示、按键、供电、动画、配乐和资源头运行 C11 ASan/UBSan 检查，再执行 11 项离线 OTA 测试。无需开发板、私钥、FFmpeg 或预制媒体。
+脚本在临时目录内生成示例，对显示、按键、供电、动画、配乐、资源分配和模拟断电恢复运行 C11 ASan/UBSan 检查，再执行 14 项离线 OTA 测试。无需开发板、私钥、FFmpeg 或预制媒体。
 
 ### 2. 准备密钥、示例资源与刷机包
+
+> **旧设备升级到 v1.5.0 需要一次完整 USB 刷机**。局域网 OTA 无法更改分区表。先备份密钥和资源。已有旧版 USB 包可按[迁移步骤](docs/flashing-and-ota.md#2-构建和验签)复用其中的动画与配乐。下方示例适用于首次搭建，刷入会替换原资源。
 
 ```bash
 ./firmware/ota.sh keygen
 python3 -B tools/make_demo_assets.py --out-dir dist/demo
 ./firmware/ota.sh build --reef dist/demo/reef.rle --bgm dist/demo/bgm.qoa
 for f in dist/*.aq; do ./firmware/ota.sh verify "$f"; done
+./firmware/ota.sh verify-usb dist/tank-1.5.0-usb-migration.zip
 ```
 
 保管好 `firmware/.keys/`，不要分享或覆盖私钥。构建会在 `dist/` 下生成固件、动画、配乐三个签名包和首次 USB 刷机 ZIP。只有提供相应的资源文件，刷机包才包含对应的画面和配乐。
@@ -53,7 +56,7 @@ for f in dist/*.aq; do ./firmware/ota.sh verify "$f"; done
 按 [装配指南](docs/hardware-and-assembly.md) 核对电源及排线，连接 USB-C 数据线，持续按住 SW1，执行以下命令。
 
 ```bash
-./firmware/ota.sh flash-usb dist/tank-1.4.8-usb-migration.zip
+./firmware/ota.sh flash-usb dist/tank-1.5.0-usb-migration.zip
 ```
 
 收到 `HOLD=1` 和 `ready=1` 后松手。用密码 **`88888888`** 连接鱼缸的 `Aquarium-XXXXXX` 热点，访问 [鱼缸控制台](http://192.168.4.1:8080/)，按 [首次配网说明](docs/flashing-and-ota.md) 配置可信的 2.4 GHz 网络和本地访问文件。命令行需要的 20 位管理码通过 USB 串口发送 `LOCALINFO` 获取。热点密码公开，附近连入热点的设备也可以操作网页，请只在可信环境中使用。
@@ -65,7 +68,7 @@ for f in dist/*.aq; do ./firmware/ota.sh verify "$f"; done
 ```bash
 set -o pipefail
 python3 -B tools/encode_bgm_qoa.py ./my_music dist/custom.qoa &&
-pkg=$(./firmware/ota.sh pack-bgm --src dist/custom.qoa --version 1.4.8 | tail -n 1) &&
+pkg=$(./firmware/ota.sh pack-bgm --src dist/custom.qoa --version 1.5.0 | tail -n 1) &&
 ./firmware/ota.sh verify "$pkg" && ./firmware/ota.sh upload 192.168.4.1 "$pkg" --stable-usb
 ```
 
@@ -96,7 +99,7 @@ cyber-aquarium-opensource/
 │   │   └── cad/                    # 参数化结构生成与 STL 干涉检查脚本 + USB-C 遮光贴 1:1 刀模 SVG
 │   └── visuals/                    # 单文件 3D 装配与 PCB 焊接页 (index.html) 及装配核对图
 ├── firmware/
-│   ├── partitions/                 # 16 MiB Flash 代码与 reef/bgm 资源解耦分区表
+│   ├── partitions/                 # 16 MiB Flash 双固件槽与共享资源区分区表
 │   ├── apps/tank/                  # ESP32-S3 鱼缸主固件源码（含双核显示驱动、QOA 配乐引擎与实时生态）
 │   ├── components/                 # 电源保持 (aquarium_power)、本地网页/OTA (device)、图形与世界逻辑组件
 │   ├── tests/host/                 # 主机端 ASan/UBSan C11 单元测试与离线 OTA 协议单元测试

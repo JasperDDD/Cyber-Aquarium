@@ -1,4 +1,4 @@
-"""Local signed Tank firmware & decoupled reef/bgm asset updates (plus USB-C 16 MiB split flasher)."""
+"""Local signed Tank firmware & decoupled reef/bgm asset updates (plus USB-C 16 MiB shared asset flasher)."""
 import argparse
 import hashlib
 import http.client
@@ -39,23 +39,28 @@ ROLE_REEF = 3
 ROLE_BGM = 4
 ROLE_NAMES = {ROLE_APP: "app", ROLE_REEF: "reef", ROLE_BGM: "bgm"}
 
-APP_SLOT_LIMIT = 0x200000       # 2.00 MiB split ota_0 / ota_1
-LEGACY_APP_LIMIT = 0x700000     # 7.00 MiB legacy ota_0 / ota_1
-REEF_ADDR = 0x410000
-REEF_PART_SIZE = 0x600000       # 6.00 MiB
-BGM_ADDR = 0xA10000
-BGM_PART_SIZE = 0x5F0000        # 5.9375 MiB
-ASSET_HDR_OFF = 4096
-
-SPLIT_SLOTS = [
-    (1, 2, 0x9000, 0x4000),       # nvs (preserved across USB flash!)
-    (1, 0, 0xD000, 0x2000),       # otadata
-    (1, 1, 0xF000, 0x1000),       # phy_init
-    (0, 16, 0x10000, 0x200000),   # ota_0 (2.0 MiB)
-    (0, 17, 0x210000, 0x200000),  # ota_1 (2.0 MiB)
-    (1, 0x80, REEF_ADDR, REEF_PART_SIZE),
-    (1, 0x81, BGM_ADDR, BGM_PART_SIZE),
+APP_SLOT_LIMIT = 0x200000
+LAYOUT = "pool-16mb-v2"
+POOL_ADDR = 0x410000
+POOL_SIZE = 0xBF0000
+SECTOR = 4096
+POOL_DATA = 3 * SECTOR
+ASSET_CAPACITY = POOL_SIZE - POOL_DATA
+SLOTS = [
+    (1, 2, 0x9000, 0x4000, b"nvs"),
+    (1, 0, 0xD000, 0x2000, b"otadata"),
+    (1, 1, 0xF000, 0x1000, b"phy_init"),
+    (0, 16, 0x10000, APP_SLOT_LIMIT, b"ota_0"),
+    (0, 17, 0x210000, APP_SLOT_LIMIT, b"ota_1"),
+    (1, 6, POOL_ADDR, POOL_SIZE, b"assets"),
 ]
+USB_FILES = {
+    "bootloader.bin": (0, 0x8000),
+    "partitions.bin": (0x8000, 3072),
+    "ota.bin": (0xD000, 8192),
+    "app.bin": (0x10000, APP_SLOT_LIMIT),
+    "assets.bin": (POOL_ADDR, POOL_SIZE),
+}
 
 DEFAULT_REEF_SRC = ROOT / "apps/tank/main/duo/reef.rle"
 DEFAULT_BGM_SRC = ROOT / "apps/tank/main/duo/bgm.qoa"
@@ -66,7 +71,7 @@ TANK_STATUS_RE = re.compile(
 )
 
 STANDALONE_USB_FLASHER = '''#!/usr/bin/env python3
-"""One-time USB-C flasher for 16 MiB split-asset Tank layout (preserves NVS Wi-Fi/admin)."""
+"""One-time USB-C flasher for 16 MiB shared-asset Tank layout (preserves NVS Wi-Fi/admin)."""
 import argparse
 import hashlib
 import json
@@ -76,10 +81,10 @@ import sys
 
 
 def main():
-    p = argparse.ArgumentParser(description="刷入 16 MiB 独立资源分区固件（保留 NVS Wi-Fi/管理码）")
+    p = argparse.ArgumentParser(description="刷入 16 MiB 共享资源区固件（保留 NVS Wi-Fi/管理码）")
     p.add_argument("--port", required=True, help="串口号，例如 Linux: /dev/ttyACM0，Windows: COM5")
     p.add_argument("--baud", default="921600", help="波特率，默认 921600")
-    p.add_argument("--skip-assets", action="store_true", help="只刷引导/分区表/固件，不写 reef/bgm（稍后局域网上传）")
+    p.add_argument("--skip-assets", action="store_true", help="仅同布局重刷时保留资源，旧分区迁移不要使用")
     args = p.parse_args()
 
     here = Path(__file__).resolve().parent
@@ -96,15 +101,19 @@ def main():
         "--flash_freq", "40m",
         "--flash_size", "16MB",
     ]
-    for name, meta in manifest["segments"].items():
-        if args.skip_assets and name in ("reef.bin", "bgm.bin"):
-            continue
+    expected = __USB_FILES__
+    if manifest.get("layout") != "__LAYOUT__" or set(manifest["segments"]) != set(expected):
+        sys.exit("USB 布局不匹配")
+    for name, (addr, limit) in expected.items():
+        meta = manifest["segments"][name]
         fp = here / name
         data = fp.read_bytes()
-        got = hashlib.sha256(data).hexdigest()
-        if got != meta["sha256"]:
-            sys.exit(f"校验失败: {name} SHA-256 不匹配")
-        cmd.extend([hex(meta["offset"]), str(fp)])
+        if (meta["offset"] != addr or not 0 < len(data) <= limit or len(data) != meta["size"]
+                or (name not in ("bootloader.bin", "app.bin") and len(data) != limit)
+                or hashlib.sha256(data).hexdigest() != meta["sha256"]):
+            sys.exit(f"校验失败: {name} 地址、大小或 SHA-256 不匹配")
+        if not (args.skip_assets and name == "assets.bin"):
+            cmd.extend([hex(addr), str(fp)])
     print("将写入（绝不擦除 0x9000 NVS 配置区）:")
     for i in range(cmd.index("16MB") + 1, len(cmd), 2):
         print(f"  {cmd[i]:>10s} <- {Path(cmd[i+1]).name}")
@@ -114,7 +123,7 @@ def main():
 
 if __name__ == "__main__":
     main()
-'''
+'''.replace('__USB_FILES__', repr(USB_FILES)).replace('__LAYOUT__', LAYOUT)
 
 
 def require(ok, message):
@@ -179,34 +188,91 @@ def check_tank_bootloader(out):
     )
 
 
-def build_asset_partition_image(role, payload, version):
-    require(role in (ROLE_REEF, ROLE_BGM), "不支持的资源类型")
-    limit = (REEF_PART_SIZE if role == ROLE_REEF else BGM_PART_SIZE) - ASSET_HDR_OFF
-    require(16 <= len(payload) <= limit, f"资源长度超出分区容量 ({len(payload)} > {limit})")
+def span(size):
+    return (size + SECTOR - 1) // SECTOR * SECTOR
+
+
+def validate_asset(role, payload):
+    require(role in (ROLE_REEF, ROLE_BGM), "资源类型错误")
+    require(16 <= len(payload) <= ASSET_CAPACITY, "资源长度超出共享区限制")
     if role == ROLE_REEF:
-        require(payload[:4] in (b"AQD6", b"AQD5", b"AQD4"), "reef 资源头不是 AQD4/AQD5/AQD6")
+        require(payload[:4] in (b"AQD6", b"AQD5", b"AQD4"), "动画资源魔数错误")
     else:
-        require(payload[:4] == b"AQB1", "bgm 资源头不是 AQB1")
-    ver_bytes = validate_version_tag(version)
-    payload_sha = hashlib.sha256(payload).digest()
-    hdr76 = struct.pack(
-        "<4sBBHI32s32s",
-        b"AQA1",
-        role,
-        0,
-        0,
-        len(payload),
-        ver_bytes.ljust(32, b"\0"),
-        payload_sha,
-    )
-    hdr_sha = hashlib.sha256(hdr76).digest()
-    sector0 = (hdr76 + hdr_sha).ljust(ASSET_HDR_OFF, b"\xff")
-    return sector0 + payload
+        require(payload[:4] == b"AQB1", "音频资源魔数错误")
+
+
+def asset_header(role, payload, version):
+    validate_asset(role, payload)
+    head = struct.pack("<4sBBHI32s32s", b"AQA2", role, 0, 0, len(payload),
+                       validate_version_tag(version), hashlib.sha256(payload).digest())
+    return head + hashlib.sha256(head).digest()
+
+
+def build_asset_partition_image(reef, bgm, version):
+    used = sum(span(len(blob)) for blob in (reef, bgm) if blob is not None)
+    require(used <= ASSET_CAPACITY, f"动画和配乐按 4 KiB 对齐后共 {used} 字节，超过共享区 {ASSET_CAPACITY} 字节")
+    image = bytearray(b"\xff") * POOL_SIZE
+    for role, header, blob in ((ROLE_REEF, 0, reef), (ROLE_BGM, SECTOR, bgm)):
+        if blob is None:
+            continue
+        image[header:header+108] = asset_header(role, blob, version)
+        offset = POOL_DATA if role == ROLE_REEF else POOL_SIZE - span(len(blob))
+        image[offset:offset+len(blob)] = blob
+    return bytes(image)
+
+
+def read_asset(image, role, legacy=False):
+    index = 0 if legacy or role == ROLE_REEF else SECTOR
+    hdr = image[index:index+108]
+    if not legacy and hdr == b"\xff" * 108:
+        return None
+    magic, kind, flags, reserved, size, version, digest = struct.unpack("<4sBBHI32s32s", hdr[:76])
+    require((magic, kind, flags, reserved) == (b"AQA1" if legacy else b"AQA2", role, 0, 0)
+            and version[-1] == 0 and hashlib.sha256(hdr[:76]).digest() == hdr[76:], "资源索引校验失败")
+    validate_version_tag(version.split(b"\0", 1)[0].decode("ascii"))
+    offset = SECTOR if legacy else POOL_DATA if role == ROLE_REEF else POOL_SIZE - span(size)
+    require(offset >= (SECTOR if legacy else POOL_DATA) and offset + size <= len(image), "资源越界")
+    blob = image[offset:offset+size]
+    require(hashlib.sha256(blob).digest() == digest, "资源摘要错误")
+    validate_asset(role, blob)
+    return blob
+
+
+def read_segment(z, manifest, name, addr, limit):
+    entry = manifest["segments"][name]
+    require(z.namelist().count(name) == 1 and entry["offset"] == addr
+            and 0 < z.getinfo(name).file_size == entry["size"] <= limit, f"{name} 地址或大小不符")
+    data = z.read(name)
+    require(hashlib.sha256(data).hexdigest() == entry["sha256"], f"{name} SHA-256 校验失败")
+    return data
+
+
+def read_manifest(z):
+    require(z.namelist().count("manifest.json") == 1 and z.getinfo("manifest.json").file_size <= 16384,
+            "刷机包清单错误")
+    return json.loads(z.read("manifest.json"))
+
+
+def legacy_assets(path):
+    # Only read the two data images. Never run a bundled script or copy the old firmware.
+    with zipfile.ZipFile(path) as z:
+        manifest = read_manifest(z)
+        require(manifest.get("layout") == "split-16mb-v1", "仅支持从旧版独立资源区 USB 包迁移")
+        result = []
+        for role, name, address, limit in ((ROLE_REEF, "reef.bin", POOL_ADDR, 0x600000),
+                                            (ROLE_BGM, "bgm.bin", 0xA10000, 0x5F0000)):
+            if name in manifest["segments"]:
+                blob = read_segment(z, manifest, name, address, limit)
+                result.append(read_asset(blob, role, legacy=True))
+            else:
+                result.append(None)
+        require(any(result), "旧包中未找到动画或配乐")
+        return result
 
 
 def sign_app(app_bytes, version, keyfile, dest):
     numbers(version)
-    require(1024 <= len(app_bytes) <= LEGACY_APP_LIMIT, "固件长度超限")
+    require(1024 <= len(app_bytes) <= APP_SLOT_LIMIT, "固件长度超限")
     key = serialization.load_pem_private_key(Path(keyfile).read_bytes(), None)
     require(
         isinstance(key, ec.EllipticCurvePrivateKey) and key.curve.name == "secp256r1",
@@ -216,7 +282,7 @@ def sign_app(app_bytes, version, keyfile, dest):
         "<4sBBHI32s32s4x",
         b"AQU1",
         ROLE_APP,
-        1,
+        2,
         0,
         len(app_bytes),
         version.encode("ascii").ljust(32, b"\0"),
@@ -228,8 +294,7 @@ def sign_app(app_bytes, version, keyfile, dest):
 
 
 def sign_asset(role, payload, version, keyfile, dest):
-    require(role in (ROLE_REEF, ROLE_BGM), "不支持的资源类型")
-    build_asset_partition_image(role, payload, version)
+    validate_asset(role, payload)
     key = serialization.load_pem_private_key(Path(keyfile).read_bytes(), None)
     require(
         isinstance(key, ec.EllipticCurvePrivateKey) and key.curve.name == "secp256r1",
@@ -253,13 +318,13 @@ def sign_asset(role, payload, version, keyfile, dest):
 
 
 def check_package(data, public):
-    require(128 <= len(data) <= LEGACY_APP_LIMIT + 153, "包长度不符")
+    require(128 <= len(data) <= ASSET_CAPACITY + 153, "包长度不符")
     magic, role, protocol, reserved, size, ver, digest, padding = struct.unpack_from(
         "<4sBBHI32s32s4s", data
     )
     n = data[80]
     require(
-        (magic, protocol, reserved, padding) == (b"AQU1", 1, 0, bytes(4)),
+        (magic, protocol, reserved, padding) == (b"AQU1", 2 if role == ROLE_APP else 1, 0, bytes(4)),
         "不是鱼缸升级包",
     )
     require(role in (ROLE_APP, ROLE_REEF, ROLE_BGM), "不支持的鱼缸升级包角色")
@@ -275,7 +340,7 @@ def check_package(data, public):
     require(ver[-1] == 0, "版本字符串未终止")
     version = ver.split(b"\0", 1)[0].decode("ascii")
     if role == ROLE_APP:
-        require(1024 <= size <= LEGACY_APP_LIMIT, "固件长度超限")
+        require(1024 <= size <= APP_SLOT_LIMIT, "固件长度超限")
         require(hashlib.sha256(payload[:-32]).digest() == payload[-32:], "应用摘要错误")
         require(
             payload[0] == 0xE9
@@ -287,13 +352,8 @@ def check_package(data, public):
         )
         require(public in payload and b"/api/ota\0" in payload, "缺少原公钥或本地 OTA 入口")
         numbers(version)
-    elif role == ROLE_REEF:
-        require(16 <= size <= REEF_PART_SIZE - ASSET_HDR_OFF, "动画资源超限")
-        require(payload[:4] in (b"AQD6", b"AQD5", b"AQD4"), "动画资源魔数错误")
-        validate_version_tag(version)
     else:
-        require(16 <= size <= BGM_PART_SIZE - ASSET_HDR_OFF, "音频资源超限")
-        require(payload[:4] == b"AQB1", "音频资源魔数错误")
+        validate_asset(role, payload)
         validate_version_tag(version)
     return role, version
 
@@ -303,7 +363,7 @@ def check(data, public):
     return version
 
 
-def validate_split(images):
+def validate_layout(images):
     for file, limit in (("bootloader.bin", 0x8000), ("app.bin", APP_SLOT_LIMIT)):
         data = images[file]
         require(
@@ -320,19 +380,20 @@ def validate_split(images):
     version = app[48:80].split(b"\0")[0].decode()
     numbers(version)
     table = images["partitions.bin"]
-    entry_bytes = len(SPLIT_SLOTS) * 32
+    entry_bytes = len(SLOTS) * 32
     require(
         len(table) == 3072
         and table[entry_bytes : entry_bytes + 2] == b"\xeb\xeb"
         and hashlib.md5(table[:entry_bytes]).digest()
         == table[entry_bytes + 16 : entry_bytes + 32]
+        and table[entry_bytes + 32:] == b"\xff" * (len(table) - entry_bytes - 32)
         and images["ota.bin"] == b"\xff" * 8192,
-        "独立资源分区表校验失败",
+        "共享资源分区表校验失败",
     )
-    for i, fields in enumerate(SPLIT_SLOTS):
+    for i, fields in enumerate(SLOTS):
         require(
-            struct.unpack_from("<HBBII", table, i * 32) == (0x50AA, *fields),
-            f"独立资源分区项 {i} 地址或大小不符",
+            table[i*32:(i+1)*32] == struct.pack("<HBBII16sI", 0x50AA, *fields, 0),
+            f"共享资源分区项 {i} 地址或大小不符",
         )
     return version
 
@@ -357,12 +418,12 @@ def publish_signed(scratch, prefix, version, payload, public):
     return dest
 
 
-def pack_asset(role, src_path, version):
+def pack_asset(role, source, version):
     require((KEYS / "signing.pem").is_file() and (KEYS / "public.der").is_file(),
             f"未找到本地签名密钥 ({KEYS})，请先执行: ./firmware/ota.sh keygen")
     private, public = KEYS / "signing.pem", (KEYS / "public.der").read_bytes()
     require(private.stat().st_mode & 0o077 == 0, "私钥权限过宽")
-    payload = Path(src_path).read_bytes()
+    payload = source if isinstance(source, bytes) else Path(source).read_bytes()
     DEST.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=DEST) as tmp:
         scratch = Path(tmp) / f"{ROLE_NAMES[role]}.aq"
@@ -370,20 +431,28 @@ def pack_asset(role, src_path, version):
         return publish_signed(scratch, ROLE_NAMES[role], version, payload, public)
 
 
-def write_usb_bundle(version, images, reef_payload=None, bgm_payload=None):
-    segments = [
-        ("bootloader.bin", 0x0, images["bootloader.bin"]),
-        ("partitions.bin", 0x8000, images["partitions.bin"]),
-        ("ota.bin", 0xD000, images["ota.bin"]),
-        ("app.bin", 0x10000, images["app.bin"]),
-    ]
-    if reef_payload is not None:
-        segments.append(("reef.bin", REEF_ADDR, build_asset_partition_image(ROLE_REEF, reef_payload, version)))
-    if bgm_payload is not None:
-        segments.append(("bgm.bin", BGM_ADDR, build_asset_partition_image(ROLE_BGM, bgm_payload, version)))
+def verify_usb(path):
+    with zipfile.ZipFile(path) as z:
+        manifest = read_manifest(z)
+        require(manifest.get("layout") == LAYOUT and manifest.get("preserves_nvs") is True
+                and set(manifest["segments"]) == set(USB_FILES), "USB 布局不匹配，请重新构建")
+        images = {name: read_segment(z, manifest, name, addr, limit)
+                  for name, (addr, limit) in USB_FILES.items()}
+    version = validate_layout(images)
+    require(version == manifest["version"], "固件版本与清单不符")
+    image = images["assets.bin"]
+    require(len(image) == POOL_SIZE, "共享资源区长度错误")
+    reef, bgm = (read_asset(image, role) for role in (ROLE_REEF, ROLE_BGM))
+    require(image == build_asset_partition_image(reef, bgm, version), "资源区布局或恢复记录错误")
+    return images
+
+
+def write_usb_bundle(version, images, asset_image):
+    segments = [(name, addr, images[name]) for addr, name in FILES.items()]
+    segments.append(("assets.bin", POOL_ADDR, asset_image))
     manifest = {
         "version": version,
-        "layout": "split-16mb-v1",
+        "layout": LAYOUT,
         "preserves_nvs": True,
         "segments": {
             name: {
@@ -405,11 +474,12 @@ def write_usb_bundle(version, images, reef_payload=None, bgm_payload=None):
             z.writestr("flash_usb.py", STANDALONE_USB_FLASHER.encode("utf-8"))
         with zipfile.ZipFile(tmp_zip) as z:
             require(z.testzip() is None, "USB 刷机包损坏")
+        verify_usb(tmp_zip)
         os.replace(tmp_zip, bundle_path)
     return bundle_path
 
 
-def package(out, reef_src=None, bgm_src=None):
+def package(out, r_blob, b_blob):
     private, public = KEYS / "signing.pem", (KEYS / "public.der").read_bytes()
     require(private.stat().st_mode & 0o077 == 0, "私钥权限过宽")
     check_tank_bootloader(out)
@@ -418,7 +488,8 @@ def package(out, reef_src=None, bgm_src=None):
         FILES[int(addr, 16)]: (out / file).read_bytes()
         for addr, file in args["flash_files"].items()
     }
-    version = validate_split(images)
+    version = validate_layout(images)
+    asset_image = build_asset_partition_image(r_blob, b_blob, version)
     cfg = (out / "sdkconfig").read_text().splitlines()
     for flag in [
         "BOOTLOADER_APP_ROLLBACK_ENABLE",
@@ -434,28 +505,25 @@ def package(out, reef_src=None, bgm_src=None):
         app_dest = publish_signed(scratch, "tank", version, images["app.bin"], public)
 
     print(f"固件包 ({len(images['app.bin'])} B / {APP_SLOT_LIMIT} B): {app_dest}")
-    r_path = Path(reef_src) if reef_src else DEFAULT_REEF_SRC
-    b_path = Path(bgm_src) if bgm_src else DEFAULT_BGM_SRC
-    r_blob = r_path.read_bytes() if r_path.is_file() else None
-    b_blob = b_path.read_bytes() if b_path.is_file() else None
-    if r_blob is not None:
-        reef_dest = pack_asset(ROLE_REEF, r_path, version)
-        print(f"动画包 ({len(r_blob)} B / {REEF_PART_SIZE - ASSET_HDR_OFF} B): {reef_dest}")
-    if b_blob is not None:
-        bgm_dest = pack_asset(ROLE_BGM, b_path, version)
-        print(f"音乐包 ({len(b_blob)} B / {BGM_PART_SIZE - ASSET_HDR_OFF} B): {bgm_dest}")
-    usb_bundle = write_usb_bundle(version, images, r_blob, b_blob)
+    used = 0
+    for role, blob in ((ROLE_REEF, r_blob), (ROLE_BGM, b_blob)):
+        if blob is not None:
+            used += span(len(blob))
+            dest = pack_asset(role, blob, version)
+            print(f"{ROLE_NAMES[role]} ({len(blob)} B，占用 {span(len(blob))} B): {dest}")
+    print(f"共享资源区已用 {used} B / {ASSET_CAPACITY} B，剩余 {ASSET_CAPACITY - used} B")
+    usb_bundle = write_usb_bundle(version, images, asset_image)
     print(f"USB-C 16 MiB 分区刷机包（保留 NVS）: {usb_bundle}")
     if r_blob is None or b_blob is None:
         print(
-            "提示: 当前未内置 reef.rle / bgm.qoa 资源文件；"
+            "提示: 未提供的资源将在完整 USB 刷机后留空。"
             "可运行 `python3 tools/make_demo_assets.py` 生成无版权示例资源，"
             "或用 `python3 tools/encode_bgm_qoa.py` 转码自定义配乐后通过 `./firmware/ota.sh pack-bgm` 无线热更新。"
         )
     return app_dest
 
 
-def build(reef_src=None, bgm_src=None):
+def build(reef_src=None, bgm_src=None, assets_from=None):
     require(
         (KEYS / "signing.pem").is_file() and (KEYS / "public.der").is_file(),
         f"未找到本地 OTA 签名密钥 ({KEYS})，请先执行: ./firmware/ota.sh keygen",
@@ -463,6 +531,14 @@ def build(reef_src=None, bgm_src=None):
     for src in (reef_src, bgm_src):
         if src is not None:
             require(Path(src).is_file(), f"指定的资源文件不存在: {src}")
+    if assets_from:
+        require(not reef_src and not bgm_src, "--assets-from 不能与 --reef 或 --bgm 混用")
+        reef, bgm = legacy_assets(assets_from)
+    else:
+        r_path = Path(reef_src or DEFAULT_REEF_SRC)
+        b_path = Path(bgm_src or DEFAULT_BGM_SRC)
+        reef = r_path.read_bytes() if r_path.is_file() else None
+        bgm = b_path.read_bytes() if b_path.is_file() else None
     with tempfile.TemporaryDirectory(prefix="tank-ota-") as tmp:
         out = Path(tmp)
         defaults = f"{ROOT}/apps/product.defaults;{ROOT}/apps/tank/d395.defaults"
@@ -489,7 +565,7 @@ def build(reef_src=None, bgm_src=None):
             ["ninja", "-C", tmp, "-j", str(min(12, os.cpu_count() or 1))],
             check=True,
         )
-        return package(out, reef_src=reef_src, bgm_src=bgm_src)
+        return package(out, reef, bgm)
 
 
 def usb_devices():
@@ -571,21 +647,14 @@ def wait_for_tank_ready(device, mac):
 def flash_usb(bundle_path, port=None, skip_assets=False):
     import esptool
 
+    images = verify_usb(bundle_path)
+    blobs = {name: (addr, images[name]) for name, (addr, _) in USB_FILES.items()
+             if not (skip_assets and name == "assets.bin")}
     device = choose_usb_device(usb_devices(), port)
-    with zipfile.ZipFile(bundle_path) as z:
-        manifest = json.loads(z.read("manifest.json"))
-        require(manifest.get("layout") == "split-16mb-v1", "不是独立资源分区刷机包")
-        blobs = {}
-        for name, meta in manifest["segments"].items():
-            if skip_assets and name in ("reef.bin", "bgm.bin"):
-                continue
-            data = z.read(name)
-            require(
-                hashlib.sha256(data).hexdigest() == meta["sha256"],
-                f"刷机包内 {name} 校验失败",
-            )
-            blobs[name] = (meta["offset"], data)
-
+    if skip_assets:
+        print("仅同布局重刷时可保留资源，旧分区不会自动迁移。")
+    else:
+        print("将完整替换共享资源区，未包含的资源会留空。")
     print("即将通过 USB-C 写入 16 MiB 分区固件（保留 0x9000 NVS Wi-Fi/管理码）。请持续按住 SW1。", flush=True)
     with tempfile.TemporaryDirectory(prefix="tank-usb-") as tmp:
         args = [
@@ -687,14 +756,14 @@ def call(ip, path, session=None, data=None, *, resume_at=0):
 
 def remaining(info, data, version):
     saved = info.get("resume")
-    if not saved or saved.get("sha256") != data[44:76].hex():
+    if (not saved or saved.get("sha256") != data[44:76].hex()
+            or saved.get("kind") != ROLE_NAMES[data[4]] or saved.get("version") != version):
         return 0, data
     head = 81 + data[80]
     size = len(data) - head
     pos, block = saved["offset"], info.get("resume_block", 0)
     require(
-        saved["version"] == version
-        and saved["size"] == size
+        saved["size"] == size
         and isinstance(pos, int)
         and 0 < pos < size
         and block == 32768
@@ -736,27 +805,35 @@ def session(ip, values, data, role, version, retrying):
         print(json.dumps({k: v for k, v in info.items() if k != "ssid"}, ensure_ascii=False))
         if data is None:
             return
+        require(info.get("layout") == LAYOUT, "设备分区不匹配，请先做一次 USB 分区迁移")
         if role in (ROLE_REEF, ROLE_BGM):
             kind = ROLE_NAMES[role]
             asset = info.get("assets", {}).get(kind)
-            require(asset and asset.get("present"), f"设备未分区独立 {kind} 槽，请先做一次 USB 分区迁移")
+            require(asset and asset.get("present"), f"设备未找到 {kind} 索引，请检查 USB 分区迁移")
             require(info["ready"], "设备未就绪")
             require(not info.get("battery", {}).get("ota_blocked"), "电压采样中或电量偏低，暂不上传")
+            size = len(data) - 81 - data[80]
+            require(span(size) <= asset.get("capacity", 0), f"{kind} 超过可用容量，请先缩小另一份资源")
             sha16 = data[44:52].hex()
-            if asset.get("valid") and asset.get("sha") == sha16 and asset.get("version") == version:
+            if (asset.get("valid") and asset.get("sha") == sha16
+                    and asset.get("version") == version and asset.get("bytes") == size):
                 print(f"设备已加载相同 {kind} 资源 v{version}（{sha16}），无需重传。")
                 return
+            if asset.get("allocated") and size > asset.get("staged_max", 0):
+                print("将原位替换，旧资源会先失效。中断后请用同一文件续传。", flush=True)
             offset, body = remaining(info, data, version)
             print(
                 f"正在通过局域网上传 {kind} 资源 v{version}，偏移 {offset}，本次请求 {len(body)} 字节",
                 flush=True,
             )
             reply = call(ip, "ota", token, body, resume_at=offset)
-            require(reply.get("staged") and reply.get("applied"), "未收到资源写入并加载回执")
+            require(reply.get("staged") and reply.get("applied") and reply.get("kind") == kind,
+                    "未收到资源写入并加载回执")
             new = call(ip, "status", token)
             new_asset = new.get("assets", {}).get(kind, {})
             require(
-                new_asset.get("valid") and new_asset.get("sha") == sha16,
+                new_asset.get("valid") and new_asset.get("sha") == sha16
+                and new_asset.get("version") == version and new_asset.get("bytes") == size,
                 f"未确认 {kind} 资源生效",
             )
             print(f"资源 {kind} v{version}（{sha16}）校验通过并已即时生效，无需重启！")
@@ -779,8 +856,6 @@ def session(ip, values, data, role, version, retrying):
         require(not info.get("battery", {}).get("ota_blocked"), "电压采样中或电量偏低，暂不上传")
         require(numbers(version) > numbers(info["version"]), "版本必须递增")
         offset, body = remaining(info, data, version)
-        if not info.get("resume_block"):
-            print("板上旧版本仅支持全量传输。", flush=True)
         print(f"正在通过局域网上传固件 {version}，应用偏移 {offset}，本次请求 {len(body)} 字节", flush=True)
         require(call(ip, "ota", token, body, resume_at=offset).get("staged"), "未收到写入回执")
         new = call(ip, "status", token)
@@ -810,12 +885,15 @@ def main():
     bd.add_argument("--reef", type=Path, default=None, help="可选自定义 reef.rle 路径")
     bd.add_argument("--bgm", type=Path, default=None, help="可选自定义 bgm.qoa 配乐路径")
 
+    bd.add_argument("--assets-from", type=Path, help="仅从可信的旧版 split-16mb-v1 USB ZIP 读取资源")
+    commands.add_parser("verify-usb", help="离线校验 USB ZIP 的分区、地址、资源和摘要").add_argument("file", type=Path)
+
     pr = commands.add_parser("pack-reef", help="打包并签名独立动画资源 reef.rle -> reef-*.aq")
-    pr.add_argument("--version", default="1.4.8")
+    pr.add_argument("--version", default="1.5.0")
     pr.add_argument("--src", type=Path, default=DEFAULT_REEF_SRC)
 
     pb = commands.add_parser("pack-bgm", help="打包并签名独立配乐资源 bgm.qoa -> bgm-*.aq")
-    pb.add_argument("--version", default="1.4.8")
+    pb.add_argument("--version", default="1.5.0")
     pb.add_argument("--src", type=Path, default=DEFAULT_BGM_SRC)
 
     commands.add_parser("verify", help="离线校验 .aq 升级包签名与完整性").add_argument("file", type=Path)
@@ -829,13 +907,13 @@ def main():
     usb = commands.add_parser("flash-usb", help="首次 USB-C 刷入 16 MiB 分区固件包（保留 NVS）")
     usb.add_argument("bundle", type=Path)
     usb.add_argument("--port")
-    usb.add_argument("--skip-assets", action="store_true")
+    usb.add_argument("--skip-assets", action="store_true", help="仅同布局 USB 重刷时保留已安装的资源")
 
     args = parser.parse_args()
     if args.cmd == "keygen":
         keygen(ap_name=args.ap, admin_code=args.code, force=args.force)
     elif args.cmd == "build":
-        print(build(reef_src=args.reef, bgm_src=args.bgm))
+        print(build(reef_src=args.reef, bgm_src=args.bgm, assets_from=args.assets_from))
     elif args.cmd == "pack-reef":
         print(pack_asset(ROLE_REEF, args.src, args.version))
     elif args.cmd == "pack-bgm":
@@ -843,6 +921,9 @@ def main():
     elif args.cmd == "verify":
         role, ver = check_package(args.file.read_bytes(), (KEYS / "public.der").read_bytes())
         print(f"签名与校验通过 ({ROLE_NAMES[role]}) {ver}")
+    elif args.cmd == "verify-usb":
+        verify_usb(args.file)
+        print("USB 包布局与摘要校验通过", LAYOUT)
     elif args.cmd == "flash-usb":
         flash_usb(args.bundle, port=args.port, skip_assets=args.skip_assets)
     else:
@@ -854,5 +935,5 @@ if __name__ == "__main__":
         main()
     except InvalidSignature:
         sys.exit("签名不匹配")
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError, http.client.HTTPException) as e:
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile, struct.error, subprocess.CalledProcessError, http.client.HTTPException) as e:
         sys.exit(f"操作未确认，请核对状态后再操作。{e}")

@@ -3,7 +3,9 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import struct
 import sys
+import zipfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -115,7 +117,7 @@ class LocalOTA(unittest.TestCase):
             connection.close.assert_called_once()
 
     def test_upload_receipts(self):
-        state = dict(ap="Aquarium-TEST", ready=True, version="1.1.0", slot="ota_0")
+        state = dict(layout=ota.LAYOUT, ap="Aquarium-TEST", ready=True, version="1.1.0", slot="ota_0")
         for diff in ({"ap": "another"}, {"ready": False}, {"version": "2.0.0"}, {"pending": "1.2.0"}):
             with patch.object(ota, "KEYS", self.root), patch.object(
                 ota, "call", side_effect=[dict(token="local"), {**state, **diff}, {}]
@@ -140,6 +142,7 @@ class LocalOTA(unittest.TestCase):
     def test_low_battery_prevents_transfer(self):
         info = dict(
             ap="Aquarium-TEST",
+            layout=ota.LAYOUT,
             ready=True,
             version="1.1.14",
             battery=dict(state="low", mv=3540, ota_blocked=True),
@@ -152,9 +155,10 @@ class LocalOTA(unittest.TestCase):
             self.assertEqual([c.args[1] for c in call.call_args_list], ["login", "status", "logout"])
 
     def test_resume_after_disconnect(self):
-        old = dict(ap="Aquarium-TEST", ready=True, version="1.1.3", slot="ota_1", resume_block=32768)
+        old = dict(layout=ota.LAYOUT, ap="Aquarium-TEST", ready=True, version="1.1.3", slot="ota_1", resume_block=32768)
         head = 81 + self.data[80]
         checkpoint = dict(
+            kind="app",
             sha256=self.data[44:76].hex(),
             size=len(self.data) - head,
             version="2.0.0",
@@ -188,7 +192,7 @@ class LocalOTA(unittest.TestCase):
         self.assertEqual(ota.remaining(dict(old, resume=checkpoint), self.data, "2.0.0"), (0, self.data))
 
     def test_ack_lost_after_commit(self):
-        old = dict(ap="Aquarium-TEST", ready=True, version="1.1.4", slot="ota_0")
+        old = dict(layout=ota.LAYOUT, ap="Aquarium-TEST", ready=True, version="1.1.4", slot="ota_0")
         with patch.object(ota, "KEYS", self.root), patch("ota.time.sleep"), patch.object(
             ota,
             "call",
@@ -206,7 +210,7 @@ class LocalOTA(unittest.TestCase):
             self.assertEqual(sum(c.args[1] == "ota" for c in call.call_args_list), 1)
 
     def test_reboot_before_ack(self):
-        old = dict(ap="Aquarium-TEST", ready=True, version="1.1.6", slot="ota_0")
+        old = dict(layout=ota.LAYOUT, ap="Aquarium-TEST", ready=True, version="1.1.6", slot="ota_0")
         app = self.data[81 + self.data[80] :]
         running = dict(old, version="2.0.0", slot="ota_1", confirmed=True, build=app[176:184].hex())
         for diff in (
@@ -243,17 +247,19 @@ class LocalOTA(unittest.TestCase):
         priv = self.root / "test.pem"
         for role, magic, name in ((ota.ROLE_REEF, b"AQD6", "reef"), (ota.ROLE_BGM, b"AQB1", "bgm")):
             payload = magic + bytes(range(64)) * 20
-            img = ota.build_asset_partition_image(role, payload, "1.4.8")
-            self.assertEqual(len(img), 4096 + len(payload))
-            self.assertEqual(img[:4], b"AQA1")
-            self.assertEqual(img[4], role)
-            self.assertEqual(img[4096:], payload)
-            self.assertEqual(hashlib.sha256(img[:76]).digest(), img[76:108])
-
+            img = ota.build_asset_partition_image(payload if name == "reef" else None,
+                                                  payload if name == "bgm" else None, "1.5.0")
+            self.assertEqual(len(img), ota.POOL_SIZE)
+            offset = 0 if name == "reef" else 4096
+            self.assertEqual(img[offset:offset+5], b"AQA2" + bytes([role]))
+            self.assertEqual(ota.read_asset(img, role), payload)
+            self.assertEqual(img[8192:12288], b"\xff" * 4096)
+            start = 12288 if name == "reef" else ota.POOL_SIZE - 4096
+            self.assertEqual(img[start:start+len(payload)], payload)
             pkg = self.root / f"{name}.aq"
-            ota.sign_asset(role, payload, "1.4.8", priv, pkg)
+            ota.sign_asset(role, payload, "1.5.0", priv, pkg)
             raw = pkg.read_bytes()
-            self.assertEqual(ota.check_package(raw, self.der), (role, "1.4.8"))
+            self.assertEqual(ota.check_package(raw, self.der), (role, "1.5.0"))
             bad = bytearray(raw)
             bad[-1] ^= 1
             with self.assertRaises(ValueError):
@@ -262,17 +268,18 @@ class LocalOTA(unittest.TestCase):
             sha16 = raw[44:52].hex()
             base_state = dict(
                 ap="Aquarium-TEST",
+                layout=ota.LAYOUT,
                 ready=True,
-                version="1.4.8",
+                version="1.5.0",
                 slot="ota_0",
                 resume_block=32768,
                 assets={
-                    "reef": dict(present=True, valid=False, bytes=0, capacity=6287360),
-                    "bgm": dict(present=True, valid=False, bytes=0, capacity=6221824),
+                    "reef": dict(present=True, valid=False, bytes=0, capacity=ota.ASSET_CAPACITY),
+                    "bgm": dict(present=True, valid=False, bytes=0, capacity=ota.ASSET_CAPACITY),
                 },
             )
             after_state = json.loads(json.dumps(base_state))
-            after_state["assets"][name].update(valid=True, version="1.4.8", sha=sha16, bytes=len(payload))
+            after_state["assets"][name].update(valid=True, version="1.5.0", sha=sha16, bytes=len(payload))
             with patch.object(ota, "KEYS", self.root), patch.object(
                 ota,
                 "call",
@@ -300,6 +307,86 @@ class LocalOTA(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "USB 分区迁移"):
                     ota.contact("192.168.4.1", pkg)
                 self.assertNotIn("ota", [c.args[1] for c in call.call_args_list])
+
+    def test_shared_capacity_and_protocol(self):
+        self.assertEqual(self.data[5], 2)
+        legacy = bytearray(self.data)
+        legacy[5] = 1
+        with self.assertRaisesRegex(ValueError, "升级包"):
+            ota.check_package(legacy, self.der)
+        reef = b"AQD6" + bytes(8 * 1024**2 - 4)
+        bgm = b"AQB1" + bytes(ota.ASSET_CAPACITY - len(reef) - 4)
+        img = ota.build_asset_partition_image(reef, bgm, "test")
+        self.assertEqual(img[12288:], reef + bgm)
+        with self.assertRaisesRegex(ValueError, "超过共享区"):
+            ota.build_asset_partition_image(reef + b"x", bgm[:-1], "test")
+        with self.assertRaises(ValueError):
+            ota.read_asset(img[:-1] + b"!", ota.ROLE_BGM)
+        package = self.root / "large.aq"
+        ota.sign_asset(ota.ROLE_REEF, reef, "test", self.root / "test.pem", package)
+        data = package.read_bytes()
+        self.assertEqual(ota.check_package(data, self.der), (3, "test"))
+        self.assertEqual(data[5], 1)
+        head = 81 + data[80]
+        saved = dict(offset=32768, kind="reef", version="test", size=len(reef), sha256=data[44:76].hex())
+        info = dict(resume=saved, resume_block=32768, layout=ota.LAYOUT, ap="Aquarium-TEST",
+                    ready=True, assets=dict(reef=dict(present=True, capacity=len(reef)-4096)))
+        self.assertEqual(ota.remaining(info, data, "test"), (32768, data[:head] + reef[32768:]))
+        self.assertEqual(ota.remaining(info, data, "new")[0], 0)
+        saved["kind"] = "bgm"
+        self.assertEqual(ota.remaining(info, data, "test")[0], 0)
+        for file, status, why in ((package, info, "可用容量"), (self.file, dict(info, layout="old"), "USB")):
+            with patch.object(ota, "KEYS", self.root), patch("ota.call", side_effect=[
+                    dict(token="a"), status, {}]) as call:
+                with self.assertRaisesRegex(ValueError, why):
+                    ota.contact("192.168.4.1", file)
+                self.assertNotIn("ota", [c.args[1] for c in call.call_args_list])
+
+    def test_legacy_usb_import(self):
+        path = self.root / "old.zip"
+        reef, bgm = b"AQD6" + bytes(4000), b"AQB1" + bytes(5000)
+        for error in ("", "digest", "address", "header"):
+            manifest = dict(layout="split-16mb-v1", segments={})
+            with zipfile.ZipFile(path, "w") as z:
+                for name, addr, role, data in (("reef.bin", 0x410000, 3, reef), ("bgm.bin", 0xa10000, 4, bgm)):
+                    hdr = struct.pack("<4sBBHI32s32s", b"AQA1", role, 0, 0, len(data), b"1.4.8",
+                                      hashlib.sha256(data).digest())
+                    sha = bytes(32) if error == "header" else hashlib.sha256(hdr).digest()
+                    blob = (hdr + sha).ljust(4096, b"\xff") + data
+                    z.writestr(name, blob)
+                    manifest["segments"][name] = dict(offset=0x9000 if error == "address" else addr,
+                        size=len(blob), sha256="wrong" if error == "digest" else hashlib.sha256(blob).hexdigest())
+                z.writestr("manifest.json", json.dumps(manifest))
+            if error:
+                with self.assertRaises(ValueError):
+                    ota.legacy_assets(path)
+            else:
+                self.assertEqual(ota.legacy_assets(path), [reef, bgm])
+                with self.assertRaisesRegex(ValueError, "USB 布局"):
+                    ota.verify_usb(path)
+
+    def test_usb_bundle(self):
+        app = self.data[81 + self.data[80]:]
+        table = b"".join(struct.pack("<HBBII16sI", 0x50AA, *fields, 0) for fields in ota.SLOTS)
+        table += b"\xeb\xeb" + b"\xff" * 14 + hashlib.md5(table).digest()
+        images = {"bootloader.bin": make_synthetic_tank_app("2.0.0", self.der, 8192),
+                  "partitions.bin": table.ljust(3072, b"\xff"), "ota.bin": b"\xff" * 8192, "app.bin": app}
+        assets = ota.build_asset_partition_image(None, None, "2.0.0")
+        with patch.object(ota, "DEST", self.root):
+            path = ota.write_usb_bundle("2.0.0", images, assets)
+        self.assertEqual(ota.verify_usb(path), {**images, "assets.bin": assets})
+        with zipfile.ZipFile(path) as z:
+            manifest = json.loads(z.read("manifest.json"))
+            self.assertEqual(manifest["segments"]["assets.bin"]["offset"], 0x410000)
+            compile(z.read("flash_usb.py"), "flash_usb.py", "exec")
+            manifest["segments"]["assets.bin"]["offset"] = 0x9000
+            wrong = self.root / "wrong.zip"
+            with zipfile.ZipFile(wrong, "w", zipfile.ZIP_DEFLATED) as out:
+                for name in manifest["segments"]:
+                    out.writestr(name, z.read(name))
+                out.writestr("manifest.json", json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, "地址"):
+            ota.verify_usb(wrong)
 
 
 if __name__ == "__main__":
